@@ -4,12 +4,16 @@ import type { RoomState, TeamConfig, TeamId } from '../../shared/types';
 import { formatCrores, roundCrores, selectBestPlayingXI } from '../../shared/rules';
 import { downloadJsonFile, getParticipatingTeams, roleLabel } from '../utils/auction';
 import { PlayerPortrait } from './PlayerPortrait';
+import type { ThemeMode } from '../utils/theme';
 import { TeamLogo } from './TeamLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 interface SummaryScreenProps {
   room: RoomState;
   teamConfigMap: Record<TeamId, TeamConfig>;
   myTeamId: TeamId | null;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onNewAuction: () => void;
 }
 
@@ -17,6 +21,8 @@ export function SummaryScreen({
   room,
   teamConfigMap,
   myTeamId,
+  theme,
+  onToggleTheme,
   onNewAuction,
 }: SummaryScreenProps) {
   const participatingTeams = useMemo(() => getParticipatingTeams(room), [room]);
@@ -90,6 +96,7 @@ export function SummaryScreen({
         </div>
 
         <div className="topbar-actions">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <button
             type="button"
             className="btn-secondary"

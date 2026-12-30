@@ -4,7 +4,9 @@ import type { RoomConfig, RoomPreset, RoomState, TeamConfig, TeamId } from '../.
 import { TEAM_IDS } from '../../shared/rules';
 import { fetchTeamDetails, type TeamDetailsResponse } from '../api/client';
 import { getParticipatingTeams, isTeamParticipating } from '../utils/auction';
+import type { ThemeMode } from '../utils/theme';
 import { TeamLogo } from './TeamLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LobbyScreenProps {
   room: RoomState;
@@ -12,7 +14,9 @@ interface LobbyScreenProps {
   myTeamId: TeamId | null;
   isHost: boolean;
   muted: boolean;
+  theme: ThemeMode;
   onToggleMute: () => void;
+  onToggleTheme: () => void;
   onSwitchTeam: (teamId: TeamId) => void;
   onUpdateConfig: (config: Partial<RoomConfig>) => void;
   onStartRoom: () => void;
@@ -28,7 +32,9 @@ export function LobbyScreen({
   myTeamId,
   isHost,
   muted,
+  theme,
   onToggleMute,
+  onToggleTheme,
   onSwitchTeam,
   onUpdateConfig,
   onStartRoom,
@@ -116,6 +122,7 @@ export function LobbyScreen({
         </div>
 
         <div className="topbar-actions">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <button
             type="button"
             className="btn-icon"

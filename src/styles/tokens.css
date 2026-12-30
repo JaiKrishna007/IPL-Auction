@@ -17,6 +17,9 @@
   --accent-gold: #e8b931;
   --accent-gold-hover: #f2ca4d;
   --accent-gold-soft: rgba(232, 185, 49, 0.14);
+  --cta-bg: #e8b931;
+  --cta-bg-hover: #f2ca4d;
+  --cta-text: #080d1a;
   --accent-crimson: #e5484d;
   --accent-crimson-soft: rgba(229, 72, 77, 0.16);
   --accent-emerald: #22c55e;
@@ -47,4 +50,31 @@
   --team-primary: #e8b931;
   --team-secondary: #10182b;
   --team-accent: #f2ca4d;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: #f4f6fb;
+  --bg-elevated: #ffffff;
+  --bg-interactive: #eef2f8;
+  --bg-hover: #e2e8f4;
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.22);
+
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --text-inverse: #080d1a;
+
+  --accent-gold: #b45309;
+  --accent-gold-hover: #92400e;
+  --accent-gold-soft: rgba(180, 83, 9, 0.12);
+  --cta-bg: #e8b931;
+  --cta-bg-hover: #f2ca4d;
+  --cta-text: #080d1a;
+  --accent-crimson: #dc2626;
+  --accent-crimson-soft: rgba(220, 38, 38, 0.12);
+  --accent-emerald: #15803d;
+  --accent-emerald-soft: rgba(21, 128, 61, 0.12);
 }

@@ -9,7 +9,9 @@ import {
   syncBrowserPath,
   type LandingEntryMode,
 } from '../utils/router';
+import type { ThemeMode } from '../utils/theme';
 import { TeamLogo } from './TeamLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LandingScreenProps {
   teams: TeamConfig[];
@@ -20,7 +22,9 @@ interface LandingScreenProps {
   inviteRoomCode: string;
   connected: boolean;
   muted: boolean;
+  theme: ThemeMode;
   onToggleMute: () => void;
+  onToggleTheme: () => void;
   onCreateRoom: (ownerName: string, teamId: TeamId, config: Partial<RoomConfig>) => Promise<{ ok: boolean; error?: string }>;
   onJoinRoom: (roomCode: string, ownerName: string, teamId: TeamId) => Promise<{ ok: boolean; error?: string }>;
 }
@@ -34,7 +38,9 @@ export function LandingScreen({
   inviteRoomCode,
   connected,
   muted,
+  theme,
   onToggleMute,
+  onToggleTheme,
   onCreateRoom,
   onJoinRoom,
 }: LandingScreenProps) {
@@ -175,6 +181,7 @@ export function LandingScreen({
           <span>IPL Mega Auction</span>
         </div>
         <div className="topbar-actions">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} showLabel />
           <button
             type="button"
             className="btn-icon"

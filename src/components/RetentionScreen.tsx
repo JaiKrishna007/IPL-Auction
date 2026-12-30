@@ -12,7 +12,9 @@ import {
 import { fetchTeamRetentions } from '../api/client';
 import { getParticipatingTeams, roleLabel } from '../utils/auction';
 import { PlayerPortrait } from './PlayerPortrait';
+import type { ThemeMode } from '../utils/theme';
 import { TeamLogo } from './TeamLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 interface RetentionScreenProps {
   room: RoomState;
@@ -21,7 +23,9 @@ interface RetentionScreenProps {
   myTeamId: TeamId | null;
   isHost: boolean;
   muted: boolean;
+  theme: ThemeMode;
   onToggleMute: () => void;
+  onToggleTheme: () => void;
   onSubmitRetentions: (playerIds: string[]) => void;
   onLockAll: () => void;
   onLeaveRoom: () => void;
@@ -34,7 +38,9 @@ export function RetentionScreen({
   myTeamId,
   isHost,
   muted,
+  theme,
   onToggleMute,
+  onToggleTheme,
   onSubmitRetentions,
   onLockAll,
   onLeaveRoom,
@@ -128,6 +134,7 @@ export function RetentionScreen({
         </div>
 
         <div className="topbar-actions">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <button
             type="button"
             className="btn-icon"

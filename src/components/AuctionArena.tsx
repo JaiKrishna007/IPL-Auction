@@ -9,7 +9,9 @@ import { HammerCeremonyCard } from './HammerCeremonyCard';
 import { PlayerPortrait } from './PlayerPortrait';
 import { RtmPanel } from './RtmPanel';
 import { SquadDrawer } from './SquadDrawer';
+import type { ThemeMode } from '../utils/theme';
 import { TeamLogo } from './TeamLogo';
+import { ThemeToggle } from './ThemeToggle';
 import { UpcomingDrawer, type UpcomingSetFilter, type UpcomingTab } from './UpcomingDrawer';
 
 interface AuctionArenaProps {
@@ -19,8 +21,10 @@ interface AuctionArenaProps {
   myTeamId: TeamId | null;
   isHost: boolean;
   muted: boolean;
+  theme: ThemeMode;
   reactions: ReactionEvent[];
   onToggleMute: () => void;
+  onToggleTheme: () => void;
   onPlaceBid: (expectedPlayerId?: string, expectedAmountCr?: number) => void;
   onPass: () => void;
   onRtmDecision: (useRtm: boolean) => void;
@@ -46,8 +50,10 @@ export function AuctionArena({
   myTeamId,
   isHost,
   muted,
+  theme,
   reactions,
   onToggleMute,
+  onToggleTheme,
   onPlaceBid,
   onPass,
   onRtmDecision,
@@ -288,6 +294,7 @@ export function AuctionArena({
             <ListOrdered size={15} />
             <span>Upcoming ({auction?.queueRemaining ?? 0})</span>
           </button>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <button
             type="button"
             className="btn-icon"

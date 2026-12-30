@@ -173,8 +173,8 @@ a:focus-visible {
   height: 46px;
   padding: 0 24px;
   border-radius: var(--radius-sm);
-  background-color: var(--accent-gold);
-  color: var(--text-inverse);
+  background-color: var(--cta-bg);
+  color: var(--cta-text);
   font-family: var(--font-body);
   font-size: var(--text-body);
   font-weight: 700;
@@ -183,7 +183,7 @@ a:focus-visible {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-gold-hover);
+  background-color: var(--cta-bg-hover);
   transform: translateY(-1px);
 }
 
@@ -2571,7 +2571,7 @@ a:focus-visible {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-size: var(--text-sm);
-  color-scheme: dark;
+  color-scheme: inherit;
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 
@@ -2685,6 +2685,107 @@ a:focus-visible {
   .sold-card-stamp-inner {
     font-size: 1.45rem;
   }
+}
+
+/* Light Theme Overrides (Daylight Stadium Pavilion) */
+:root[data-theme='light'] .stadium-bg {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(232, 185, 49, 0.2), transparent 62%),
+    radial-gradient(ellipse 70% 45% at 90% 10%, rgba(56, 189, 248, 0.14), transparent 60%),
+    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 55%, #eef2f8 100%);
+}
+
+:root[data-theme='light'] .topbar {
+  background-color: rgba(255, 255, 255, 0.88);
+  border-bottom-color: var(--border-subtle);
+}
+
+:root[data-theme='light'] .topbar-transparent {
+  background-color: transparent;
+  border-bottom-color: transparent;
+}
+
+:root[data-theme='light'] .btn-danger {
+  color: #b91c1c;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+:root[data-theme='light'] .podium {
+  background-image: linear-gradient(125deg, color-mix(in srgb, var(--team-primary) 9%, #ffffff), #ffffff 62%);
+  border-color: color-mix(in srgb, var(--team-primary) 32%, rgba(15, 23, 42, 0.12));
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme='light'] .timer-ring-track {
+  stroke: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme='light'] .timer-bar {
+  background-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme='light'] .bid-readout {
+  background-color: rgba(241, 245, 249, 0.9);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme='light'] .landing-stage,
+:root[data-theme='light'] .war-room-rail,
+:root[data-theme='light'] .up-next-section,
+:root[data-theme='light'] .bid-log-section,
+:root[data-theme='light'] .team-pick-card,
+:root[data-theme='light'] .lobby-sidebar,
+:root[data-theme='light'] .retention-summary,
+:root[data-theme='light'] .drawer-panel {
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .bid-log-list,
+:root[data-theme='light'] .drawer-panel {
+  scrollbar-color: rgba(71, 85, 105, 0.35) transparent;
+}
+
+:root[data-theme='light'] .bid-log-list::-webkit-scrollbar-thumb,
+:root[data-theme='light'] .drawer-panel::-webkit-scrollbar-thumb {
+  background-color: rgba(71, 85, 105, 0.32);
+}
+
+/* Keep the full-screen blackout Sold/RTM/Unsold card dramatic dark in both themes */
+:root[data-theme='light'] .sold-card-team-name,
+:root[data-theme='light'] .sold-card-player-name,
+:root[data-theme='light'] .sold-card-player-stat,
+:root[data-theme='light'] .ceremony-detail {
+  color: #f6f7fb;
+}
+
+:root[data-theme='light'] .sold-card-team-sub,
+:root[data-theme='light'] .sold-card-player-meta,
+:root[data-theme='light'] .sold-card-price-label {
+  color: #9ba8c2;
+}
+
+:root[data-theme='light'] .sold-card-price {
+  color: #e8b931;
+}
+
+:root[data-theme='light'] .sold-card-stamp {
+  border-color: #22c55e;
+  color: #22c55e;
+}
+
+:root[data-theme='light'] .sold-card-stamp.stamp-blockbuster {
+  border-color: #e8b931;
+  color: #e8b931;
+}
+
+:root[data-theme='light'] .sold-card-stamp.stamp-rtm {
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+:root[data-theme='light'] .sold-card-stamp.stamp-unsold {
+  border-color: #e5484d;
+  color: #e5484d;
 }
 
 /* Reduced Motion */

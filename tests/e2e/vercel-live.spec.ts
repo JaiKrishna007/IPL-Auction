@@ -28,6 +28,13 @@ test.describe('Live Vercel Deployment & Custom API Endpoints', () => {
 
     await page.goto('/', { waitUntil: 'networkidle' });
 
+    // Light / Dark theme toggle switches data-theme cleanly
+    await expect(page.getByTestId('btn-toggle-theme')).toBeVisible();
+    await page.getByTestId('btn-toggle-theme').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.getByTestId('btn-toggle-theme').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
     // Confirm reference endpoints all returned 200 through same-origin Vercel proxy
     for (const ep of ['/api/health', '/api/teams', '/api/players', '/api/sets', '/api/rules']) {
       await expect.poll(() => apiResponses.get(ep), { timeout: 15_000 }).toBe(200);

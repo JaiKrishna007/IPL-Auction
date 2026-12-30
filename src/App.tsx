@@ -8,10 +8,12 @@ import { SummaryScreen } from './components/SummaryScreen';
 import { useAuctionSocket } from './hooks/useAuctionSocket';
 import { getTeamConfigMap } from './utils/auction';
 import { sound } from './utils/sound';
+import { applyTheme, getInitialTheme, persistTheme, type ThemeMode } from './utils/theme';
 
 export function App() {
   const auctionSocket = useAuctionSocket();
   const [muted, setMuted] = useState(() => sound.isMuted());
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
 
   const teamConfigMap = useMemo(
     () => getTeamConfigMap(auctionSocket.teams),
@@ -25,6 +27,15 @@ export function App() {
       sound.unlock();
       sound.playConfirm();
     }
+  };
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      persistTheme(next);
+      return next;
+    });
   };
 
   const { room } = auctionSocket;
@@ -41,7 +52,9 @@ export function App() {
           inviteRoomCode={auctionSocket.inviteRoomCode}
           connected={auctionSocket.connected}
           muted={muted}
+          theme={theme}
           onToggleMute={toggleMute}
+          onToggleTheme={toggleTheme}
           onCreateRoom={auctionSocket.createRoom}
           onJoinRoom={auctionSocket.joinRoom}
         />
@@ -54,7 +67,9 @@ export function App() {
           myTeamId={auctionSocket.myTeamId}
           isHost={auctionSocket.isHost}
           muted={muted}
+          theme={theme}
           onToggleMute={toggleMute}
+          onToggleTheme={toggleTheme}
           onSwitchTeam={auctionSocket.switchTeam}
           onUpdateConfig={auctionSocket.updateConfig}
           onStartRoom={auctionSocket.startRoom}
@@ -71,7 +86,9 @@ export function App() {
           myTeamId={auctionSocket.myTeamId}
           isHost={auctionSocket.isHost}
           muted={muted}
+          theme={theme}
           onToggleMute={toggleMute}
+          onToggleTheme={toggleTheme}
           onSubmitRetentions={auctionSocket.submitRetentions}
           onLockAll={auctionSocket.lockAllRetentions}
           onLeaveRoom={auctionSocket.leaveRoom}
@@ -86,8 +103,10 @@ export function App() {
           myTeamId={auctionSocket.myTeamId}
           isHost={auctionSocket.isHost}
           muted={muted}
+          theme={theme}
           reactions={auctionSocket.reactions}
           onToggleMute={toggleMute}
+          onToggleTheme={toggleTheme}
           onPlaceBid={auctionSocket.placeBid}
           onPass={auctionSocket.passPlayer}
           onRtmDecision={auctionSocket.rtmDecision}
@@ -108,6 +127,8 @@ export function App() {
           room={room}
           teamConfigMap={teamConfigMap}
           myTeamId={auctionSocket.myTeamId}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onNewAuction={auctionSocket.leaveRoom}
         />
       )}
