@@ -151,28 +151,29 @@ function deterministicNoise(seedKey: string): number {
 }
 
 /**
- * Base market price curve (calibrated for ₹120 Cr Mega purse).
+ * Base market price curve (calibrated for ₹120 Cr Mega purse so stars
+ * settle realistically in ₹10–20 Cr and mid-tier players in ₹1–6 Cr).
  */
 function baseMarketValueCr(player: Player): number {
   const r = clamp(player.rating, 60, 99);
   let value: number;
-  if (r >= 94) {
-    value = 14 + (r - 94) * 2.2;
-  } else if (r >= 89) {
-    value = 8.5 + (r - 89) * 1.1;
-  } else if (r >= 83) {
-    value = 4.2 + (r - 83) * 0.72;
-  } else if (r >= 76) {
-    value = 1.6 + (r - 76) * 0.37;
+  if (r >= 95) {
+    value = 9.5 + (r - 95) * 1.6;
+  } else if (r >= 90) {
+    value = 5.5 + (r - 90) * 0.8;
+  } else if (r >= 84) {
+    value = 2.8 + (r - 84) * 0.45;
+  } else if (r >= 77) {
+    value = 1.0 + (r - 77) * 0.25;
   } else if (r >= 70) {
-    value = 0.65 + (r - 70) * 0.16;
+    value = 0.4 + (r - 70) * 0.09;
   } else {
-    value = 0.3 + Math.max(0, r - 64) * 0.06;
+    value = 0.3 + Math.max(0, r - 64) * 0.03;
   }
 
-  // Slight role scarcity bump
-  if (player.role === 'AR') value *= 1.1;
-  else if (player.role === 'WK') value *= 1.07;
+  // Modest role scarcity bump
+  if (player.role === 'AR') value *= 1.06;
+  else if (player.role === 'WK') value *= 1.04;
 
   // Uncapped players generally go cheaper than equivalent capped rating
   if (!player.isCapped) {
@@ -312,32 +313,32 @@ export function evaluatePlayerForBot(
   const personality = BOT_PERSONALITIES[team.teamId];
   const { config } = roomState;
 
-  const purseScale = clamp(config.purseCr / 120, 0.5, 1.5);
-  let value = baseMarketValueCr(player) * purseScale;
+  const purseScale = clamp(config.purseCr / 120, 0.5, 1.4);
+  const baseValue = baseMarketValueCr(player) * purseScale;
 
-  // Personality & marquee appetite
-  value *= personality.aggression;
+  // Accumulate contextual multipliers into one modifier and clamp to prevent runaway compounding
+  let modifier = personality.aggression;
   if (player.set === 'MARQUEE' || player.rating >= 90) {
-    value *= personality.marqueeBias;
+    modifier *= personality.marqueeBias;
   }
 
   // Home pitch affinity
   if (personality.homePitch === 'spin' && isSpinner(player)) {
-    value *= 1.12;
+    modifier *= 1.1;
   } else if (personality.homePitch === 'pace' && player.role === 'BOWL' && !isSpinner(player)) {
-    value *= 1.1;
+    modifier *= 1.08;
   } else if (personality.homePitch === 'batting' && (player.role === 'BAT' || player.role === 'WK')) {
-    value *= 1.07;
+    modifier *= 1.06;
   }
 
   // Youth / uncapped preference
   if (!player.isCapped || (player.age && player.age <= 24)) {
-    value *= personality.youthBias;
+    modifier *= personality.youthBias;
   }
 
   // Loyalty factor for former player
   if (player.previousTeamId === team.teamId) {
-    value *= personality.loyaltyBias;
+    modifier *= personality.loyaltyBias;
   }
 
   // Positional need factor
@@ -345,13 +346,13 @@ export function evaluatePlayerForBot(
   const currentRoleCount = roleCounts[player.role];
   const targetRoleCount = TARGET_ROLE_COUNTS[player.role];
   if (player.role === 'WK' && currentRoleCount === 0) {
-    value *= 1.25;
+    modifier *= 1.18;
   } else if (currentRoleCount < targetRoleCount) {
-    value *= 1 + (targetRoleCount - currentRoleCount) * 0.04;
+    modifier *= 1 + (targetRoleCount - currentRoleCount) * 0.03;
   } else if (currentRoleCount >= targetRoleCount + 2) {
-    value *= 0.65;
+    modifier *= 0.62;
   } else {
-    value *= 0.85;
+    modifier *= 0.82;
   }
 
   // Overseas slot scarcity factor
@@ -359,9 +360,9 @@ export function evaluatePlayerForBot(
   if (player.isOverseas) {
     if (overseasLeft <= 0) return 0;
     if (overseasLeft <= 2 && player.rating < 86) {
-      value *= 0.72;
+      modifier *= 0.7;
     } else if (overseasLeft <= 2 && player.rating >= 90) {
-      value *= 1.06;
+      modifier *= 1.04;
     }
   }
 
@@ -370,43 +371,99 @@ export function evaluatePlayerForBot(
     noiseOverride !== undefined
       ? clamp(noiseOverride, -1, 1)
       : deterministicNoise(`${roomState.roomCode}:${player.id}:${team.teamId}`);
-  value *= 1 + noise * 0.16;
+  modifier *= 1 + noise * 0.14;
 
-  // Budget & remaining slot discipline
+  // If we already have a full min squad and player isn't elite, tighten sharply
+  if (team.squad.length >= config.minSquadSize && player.rating < 84) {
+    modifier *= 0.68;
+  }
+
+  modifier = clamp(modifier, 0.55, 1.38);
+  const value = baseValue * modifier;
+
+  // Budget & per-slot purse discipline
   const reserve = getMinPurseReserve(team, config);
   const disposable = Math.max(0, roundCrores(team.purseCr - reserve));
   const slotsToMin = Math.max(1, config.minSquadSize - team.squad.length);
+  const avgPerSlot = disposable / slotsToMin;
 
   let maxSpendRatio: number;
+  let slotMultiple: number;
   if (player.rating >= 93) {
-    maxSpendRatio = 0.42;
+    maxSpendRatio = 0.3;
+    slotMultiple = 3.0;
   } else if (player.rating >= 88) {
-    maxSpendRatio = 0.34;
+    maxSpendRatio = 0.24;
+    slotMultiple = 2.2;
   } else if (player.rating >= 82) {
-    maxSpendRatio = 0.25;
+    maxSpendRatio = 0.17;
+    slotMultiple = 1.6;
   } else {
-    maxSpendRatio = 0.16;
+    maxSpendRatio = 0.11;
+    slotMultiple = 1.15;
   }
 
-  // If squad is already close to target size, allow spending more per remaining slot
+  // Late-stage squad filling allows more flexibility per remaining slot
   if (slotsToMin <= 4) {
-    maxSpendRatio = Math.min(0.68, maxSpendRatio + 0.16);
+    maxSpendRatio = Math.min(0.55, maxSpendRatio + 0.14);
+    slotMultiple += 0.8;
   }
   // If squad is still very empty and purse is low, tighten spend sharply
   if (slotsToMin >= 10 && disposable < config.purseCr * 0.35) {
     maxSpendRatio *= 0.65;
+    slotMultiple *= 0.8;
   }
 
-  const budgetCap = disposable * maxSpendRatio;
+  const hardCeiling = config.purseCr * 0.19; // ~₹22.8 Cr on ₹120 Cr Mega / ₹19 Cr on ₹100 Cr Quick
+  const budgetCap = Math.min(
+    disposable * maxSpendRatio,
+    avgPerSlot * slotMultiple,
+    hardCeiling,
+  );
   const effectiveCap =
-    slotsToMin <= 2 ? disposable : Math.max(player.basePriceCr, budgetCap);
+    slotsToMin <= 2 ? Math.min(disposable, hardCeiling) : Math.max(player.basePriceCr, budgetCap);
 
-  // If we already have a large squad (18+) and this player isn't high-rated, tighten up
-  if (team.squad.length >= config.minSquadSize && player.rating < 82) {
-    value *= 0.7;
+  const finalVal = roundCrores(Math.min(value, effectiveCap, disposable));
+  // Bots skip players they value below base price (unless needing cheap late fillers)
+  if (finalVal < player.basePriceCr) {
+    if (slotsToMin <= 3 && disposable >= player.basePriceCr) {
+      return player.basePriceCr;
+    }
+    return 0;
   }
 
-  return roundCrores(Math.min(value, effectiveCap, disposable));
+  return finalVal;
+}
+
+/**
+ * Select at most 2–3 bot contenders for a lot (simulating realistic IPL head-to-head
+ * rivalries instead of all 9 bots taking turns bidding one by one).
+ */
+export function selectLotBotContenders(player: Player, roomState: RoomState): TeamId[] {
+  const scored: { teamId: TeamId; maxBid: number }[] = [];
+
+  for (const team of Object.values(roomState.teams)) {
+    if (!team || !team.isBot) continue;
+    const canEnter = canTeamBid(team, player, player.basePriceCr, roomState.config, null);
+    if (!canEnter.allowed) continue;
+
+    const maxBid = evaluatePlayerForBot(team, player, roomState);
+    if (maxBid >= player.basePriceCr) {
+      scored.push({ teamId: team.teamId, maxBid });
+    }
+  }
+
+  scored.sort((a, b) => b.maxBid - a.maxBid);
+  if (scored.length === 0) return [];
+
+  // Normal lots get 2 primary rivals; high-demand marquee lots (rating >= 89) can have a 3rd contender
+  const isHighDemand = player.set === 'MARQUEE' || player.rating >= 89;
+  const maxContenders =
+    isHighDemand && scored.length >= 3 && scored[2].maxBid >= player.basePriceCr * 1.6
+      ? 3
+      : Math.min(2, scored.length);
+
+  return scored.slice(0, maxContenders).map((entry) => entry.teamId);
 }
 
 export function decideBotBid(
@@ -430,18 +487,10 @@ export function decideBotBid(
   // Hard ceiling check
   if (nextBidCr <= maxBidCr) {
     // Occasional early drop-off when right at ceiling (keeps bidding realistic)
-    if (nextBidCr > maxBidCr * 0.92 && Math.random() < 0.18) {
+    if (nextBidCr > maxBidCr * 0.9 && Math.random() < 0.22) {
       return false;
     }
     return true;
-  }
-
-  // Slight push for desperate WK need or superstar marquee within 1 bid step
-  const roleCounts = getSquadRoleCounts(team);
-  const desperateNeed = player.role === 'WK' && roleCounts.WK === 0;
-  const isStar = player.rating >= 92;
-  if ((desperateNeed || isStar) && nextBidCr <= roundCrores(maxBidCr * 1.07)) {
-    return Math.random() < 0.25;
   }
 
   return false;

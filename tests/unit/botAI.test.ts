@@ -17,6 +17,7 @@ import {
   decideBotRtmDecision,
   decideBotRtmMatch,
   evaluatePlayerForBot,
+  selectLotBotContenders,
 } from '../../server/engine/BotAI.js';
 
 function makeConfig(overrides: Partial<RoomConfig> = {}): RoomConfig {
@@ -162,6 +163,47 @@ describe('BotAI.evaluatePlayerForBot & decideBotBid', () => {
 
     const brokeTeam = makeTeam('SRH', config, { purseCr: 5.2, squad: [] }); // reserve 5.1 -> max bid 0.1
     expect(decideBotBid(brokeTeam, starPlayer, 0.3, makeRoomState(brokeTeam, config))).toBe(false);
+  });
+
+  it('caps bot valuations realistically and limits lot contenders to at most 3 bots', () => {
+    const config = makeConfig({ purseCr: 120 });
+    const teams = {} as Record<TeamId, TeamState>;
+    for (const id of TEAM_IDS) {
+      teams[id] = makeTeam(id, config, { purseCr: 85 });
+    }
+    const fullRoom: RoomState = {
+      roomCode: 'CAP999',
+      createdAt: Date.now(),
+      hostSessionId: 'h',
+      config,
+      phase: 'auction',
+      teams,
+      auction: null,
+      unsoldPlayers: [],
+      recentSales: [],
+      log: [],
+    };
+
+    // Even a marquee star stays <= ~₹22.8 Cr on ₹120 Cr Mega purse
+    for (const id of TEAM_IDS) {
+      const val = evaluatePlayerForBot(teams[id], starPlayer, fullRoom);
+      expect(val).toBeLessThanOrEqual(roundCrores(config.purseCr * 0.19));
+    }
+
+    // Mid-tier player (~80 rating) stays realistic (<= ₹6 Cr)
+    const midPlayer = players.find((p) => p.rating >= 78 && p.rating <= 82) ?? players[100];
+    for (const id of TEAM_IDS) {
+      const val = evaluatePlayerForBot(teams[id], midPlayer, fullRoom);
+      expect(val).toBeLessThanOrEqual(6.0);
+    }
+
+    // Contenders capped at 2 for mid-tier, at most 3 for marquee (never all 9/10 bots)
+    const marqueeContenders = selectLotBotContenders(starPlayer, fullRoom);
+    expect(marqueeContenders.length).toBeGreaterThanOrEqual(1);
+    expect(marqueeContenders.length).toBeLessThanOrEqual(3);
+
+    const midContenders = selectLotBotContenders(midPlayer, fullRoom);
+    expect(midContenders.length).toBeLessThanOrEqual(2);
   });
 });
 

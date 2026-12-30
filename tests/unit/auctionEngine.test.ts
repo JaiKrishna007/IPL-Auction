@@ -489,4 +489,54 @@ describe('RoomManager (Solo, Friends, Host checks, Rejoin & Sanitize)', () => {
       manyEngine.dispose();
     }
   });
+
+  it('limits live Solo bot bidding wars to at most 3 distinct bot contenders per lot', async () => {
+    const rm = createManager();
+    const created = rm.createRoom('sock-solo-cap', {
+      ownerName: 'Solo',
+      teamId: 'CSK',
+      sessionId: 'sess-solo-cap',
+      config: { mode: 'solo', preset: 'quick', enableRetentions: false },
+    });
+    expect(created.ok).toBe(true);
+    const code = created.data!.roomCode;
+    const managed = rm.getManagedRoom(code)!;
+
+    const soloEngine = new AuctionEngine({
+      room: managed.state,
+      players: allPlayers.slice(0, 10),
+      botBidDelayRangeMs: [5, 10],
+      ceremonyMs: 20,
+      tickIntervalMs: 20,
+    });
+    // Populate 9 bots
+    for (const id of ['MI', 'RCB', 'KKR', 'SRH', 'RR', 'DC', 'PBKS', 'GT', 'LSG'] as TeamId[]) {
+      managed.state.teams[id] = {
+        teamId: id,
+        ownerName: `${id} AI`,
+        isBot: true,
+        connected: true,
+        purseCr: 100,
+        startingPurseCr: 100,
+        rtmCardsLeft: MAX_RETENTIONS_TOTAL,
+        retentionsSubmitted: true,
+        squad: [],
+        overseasCount: 0,
+        passedCurrent: false,
+      };
+    }
+
+    try {
+      soloEngine.start();
+      await new Promise((r) => setTimeout(r, 250));
+      const bidTeams = new Set(
+        (managed.state.auction?.bidLog ?? [])
+          .filter((b) => b.type === 'bid')
+          .map((b) => b.teamId),
+      );
+      expect(bidTeams.size).toBeLessThanOrEqual(3);
+    } finally {
+      soloEngine.dispose();
+    }
+  });
 });
