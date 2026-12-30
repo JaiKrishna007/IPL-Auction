@@ -76,6 +76,11 @@ export function LandingScreen({
               status: 'ready',
               message: `Room ready · ${data.humanCount} ${data.humanCount === 1 ? 'friend' : 'friends'} in lobby`,
             });
+            setSelectedTeam((current) => {
+              if (!data.takenTeams.includes(current)) return current;
+              const freeTeam = TEAM_IDS.find((id) => !data.takenTeams.includes(id));
+              return freeTeam || current;
+            });
           } else if (data.mode === 'solo') {
             setRoomCheck({
               status: 'unavailable',
