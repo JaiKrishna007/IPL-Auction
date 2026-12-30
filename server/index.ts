@@ -16,9 +16,11 @@ import { RoomManager } from './engine/RoomManager.js';
 const PORT = Number(process.env.PORT || 3001);
 const ALLOWED_REACTIONS = new Set(['🔥', '💰', '🔨', '😱', '👏', '❤️', '😂', '⚡']);
 const rawCorsOrigin = (process.env.CORS_ORIGIN || '').trim();
-const corsOrigin: string | string[] = rawCorsOrigin
+const parsedOrigins = rawCorsOrigin
   ? rawCorsOrigin.split(',').map((o) => o.trim()).filter(Boolean)
-  : '*';
+  : [];
+const corsOrigin: string | string[] =
+  parsedOrigins.length === 0 || parsedOrigins.includes('*') ? '*' : parsedOrigins;
 
 const app = express();
 app.use(cors({ origin: corsOrigin }));

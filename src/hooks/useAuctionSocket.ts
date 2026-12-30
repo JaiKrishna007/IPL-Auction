@@ -88,12 +88,11 @@ export function useAuctionSocket() {
   }, []);
 
   // Load static reference teams & players
-  useEffect(() => {
-    let active = true;
+  const loadReferenceData = useCallback(() => {
     fetch(apiUrl('/api/teams'))
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (active && Array.isArray(data)) {
+        if (Array.isArray(data) && data.length > 0) {
           const resolved = (data as TeamConfig[]).map((t) => ({
             ...t,
             logoUrl: t.logoUrl ? apiUrl(t.logoUrl) : t.logoUrl,
@@ -106,16 +105,23 @@ export function useAuctionSocket() {
     fetch(apiUrl('/api/players'))
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (active && Array.isArray(data)) {
+        if (Array.isArray(data) && data.length > 0) {
           setPlayers(data as Player[]);
         }
       })
       .catch(() => {});
-
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadReferenceData();
+  }, [loadReferenceData]);
+
+  // Retry loading reference data when socket connects (helps after Render cold start)
+  useEffect(() => {
+    if (connected && (teams.length === 0 || players.length === 0)) {
+      loadReferenceData();
+    }
+  }, [connected, teams.length, players.length, loadReferenceData]);
 
   // Sync myTeamId whenever room state updates
   const syncMyTeamFromRoom = useCallback(
