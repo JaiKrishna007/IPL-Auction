@@ -348,18 +348,6 @@ export function AuctionArena({
               className={`podium ${leaderTeamId ? 'podium-active-bid' : ''}`}
               style={podiumGlowStyle}
             >
-              {(auction.subPhase === 'sold_ceremony' || auction.subPhase === 'unsold_ceremony') && (
-                <HammerCeremonyCard
-                  player={player}
-                  isSold={auction.subPhase === 'sold_ceremony'}
-                  leaderTeamId={leaderTeamId}
-                  leaderCfg={leaderCfg}
-                  priceCr={auction.currentBidCr}
-                  soldCount={auction.soldCount}
-                  hammerText={auction.hammerText}
-                />
-              )}
-
               <div className="podium-grid">
                 <div className="podium-portrait-wrap">
                   <PlayerPortrait
@@ -743,6 +731,20 @@ export function AuctionArena({
           onClose={() => setUpcomingOpen(false)}
         />
       )}
+
+      {auction &&
+        player &&
+        (auction.subPhase === 'sold_ceremony' || auction.subPhase === 'unsold_ceremony') && (
+          <HammerCeremonyCard
+            player={player}
+            isSold={auction.subPhase === 'sold_ceremony'}
+            leaderTeamId={leaderTeamId}
+            leaderCfg={leaderCfg}
+            priceCr={auction.currentBidCr}
+            soldCount={auction.soldCount}
+            hammerText={auction.hammerText}
+          />
+        )}
     </div>
   );
 }
