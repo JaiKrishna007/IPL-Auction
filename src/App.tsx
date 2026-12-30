@@ -37,6 +37,7 @@ export function App() {
           rules={auctionSocket.rules}
           serverHealth={auctionSocket.serverHealth}
           savedName={auctionSocket.savedName}
+          initialEntryMode={auctionSocket.initialEntryMode}
           inviteRoomCode={auctionSocket.inviteRoomCode}
           connected={auctionSocket.connected}
           muted={muted}

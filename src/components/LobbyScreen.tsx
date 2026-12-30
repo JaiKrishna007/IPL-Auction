@@ -72,7 +72,7 @@ export function LobbyScreen({
 
   const copyInviteLink = async () => {
     try {
-      const url = `${window.location.origin}/?room=${room.roomCode}`;
+      const url = `${window.location.origin}/room/${room.roomCode}`;
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
       onToast('Invite link copied to clipboard.', 'success');

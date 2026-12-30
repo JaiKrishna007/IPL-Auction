@@ -55,20 +55,23 @@ test.describe('Live Vercel Deployment & Custom API Endpoints', () => {
 
     await expect(page.getByTestId('team-card-CSK')).toBeVisible();
     await expect(page.getByTestId('lobby-room-code')).toBeHidden();
+    await expect(page).toHaveURL(/\/solo\/lobby$/);
     await expect.poll(() => apiResponses.get('/api/teams/CSK'), { timeout: 10_000 }).toBe(200);
     await expect(page.locator('.lobby-heading-row')).toContainText('eligible 2026 players for retentions');
 
-    // Start -> Retentions screen uses GET /api/teams/CSK/retentions
+    // Start -> Retentions screen uses GET /api/teams/CSK/retentions & syncs /solo/retentions
     await page.getByTestId('btn-start-auction').click();
     await expect(page.getByTestId('btn-lock-retentions')).toBeVisible();
+    await expect(page).toHaveURL(/\/solo\/retentions$/);
     await expect
       .poll(() => apiResponses.get('/api/teams/CSK/retentions'), { timeout: 10_000 })
       .toBe(200);
     await expect(page.locator('.retention-content')).toContainText('Sanju Samson');
 
-    // Lock 0 retentions -> enter Live Auction Arena
+    // Lock 0 retentions -> enter Live Auction Arena & sync /solo/auction
     await page.getByTestId('btn-lock-retentions').click();
     await expect(page.getByTestId('current-bid')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/solo\/auction$/);
 
     // Dedicated GET /api/players/:playerId called for podium player
     await expect
@@ -149,12 +152,12 @@ test.describe('Live Vercel Deployment & Custom API Endpoints', () => {
       await expect(hostPage.getByTestId('lobby-room-code')).toBeVisible();
       await expect(hostPage.getByTestId('toggle-fill-bots')).toHaveAttribute('aria-checked', 'false');
       const roomCode = (await hostPage.getByTestId('lobby-room-code').innerText()).trim();
+      await expect(hostPage).toHaveURL(new RegExp(`/room/${roomCode}/lobby$`));
 
-      // Friend checks room via GET /api/rooms/:roomCode (auto-selects untaken team)
-      await friendPage.goto('/', { waitUntil: 'networkidle' });
-      await friendPage.getByTestId('mode-join').click();
+      // Friend opens /room/:code directly on page load -> auto-selects Join, fills code, checks /api/rooms/:code
+      await friendPage.goto(`/room/${roomCode}`, { waitUntil: 'networkidle' });
+      await expect(friendPage.getByTestId('input-room-code')).toHaveValue(roomCode);
       await friendPage.getByTestId('input-name').fill('FriendQA');
-      await friendPage.getByTestId('input-room-code').fill(roomCode);
       await expect(friendPage.getByTestId('room-check-status')).toContainText('Room ready', {
         timeout: 10_000,
       });
@@ -162,6 +165,7 @@ test.describe('Live Vercel Deployment & Custom API Endpoints', () => {
 
       await friendPage.getByTestId('btn-join-room').click();
       await expect(friendPage.getByTestId('lobby-room-code')).toHaveText(roomCode);
+      await expect(friendPage).toHaveURL(new RegExp(`/room/${roomCode}/lobby$`));
       await friendPage.getByTestId('team-card-RCB').click();
       await expect(friendPage.getByTestId('team-card-RCB')).toContainText('FriendQA');
 
@@ -171,6 +175,8 @@ test.describe('Live Vercel Deployment & Custom API Endpoints', () => {
 
       await expect(hostPage.locator('[data-testid^="team-rail-item-"]')).toHaveCount(2);
       await expect(friendPage.locator('[data-testid^="team-rail-item-"]')).toHaveCount(2);
+      await expect(hostPage).toHaveURL(new RegExp(`/room/${roomCode}/auction$`));
+      await expect(friendPage).toHaveURL(new RegExp(`/room/${roomCode}/auction$`));
 
       // Live bidding sync
       await hostPage.getByTestId('btn-place-bid').click();

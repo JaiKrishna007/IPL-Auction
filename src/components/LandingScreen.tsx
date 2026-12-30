@@ -3,6 +3,12 @@ import { Volume2, VolumeX } from 'lucide-react';
 import type { RoomConfig, RoomMode, RoomPreset, TeamConfig, TeamId } from '../../shared/types';
 import { TEAM_IDS } from '../../shared/rules';
 import { fetchRoomInfo, type RulesResponse, type ServerHealthResponse } from '../api/client';
+import {
+  buildLandingPath,
+  parseInitialRoute,
+  syncBrowserPath,
+  type LandingEntryMode,
+} from '../utils/router';
 import { TeamLogo } from './TeamLogo';
 
 interface LandingScreenProps {
@@ -10,6 +16,7 @@ interface LandingScreenProps {
   rules?: RulesResponse | null;
   serverHealth?: ServerHealthResponse | null;
   savedName: string;
+  initialEntryMode?: LandingEntryMode;
   inviteRoomCode: string;
   connected: boolean;
   muted: boolean;
@@ -23,6 +30,7 @@ export function LandingScreen({
   rules,
   serverHealth,
   savedName,
+  initialEntryMode,
   inviteRoomCode,
   connected,
   muted,
@@ -30,8 +38,8 @@ export function LandingScreen({
   onCreateRoom,
   onJoinRoom,
 }: LandingScreenProps) {
-  const [entryMode, setEntryMode] = useState<'solo' | 'friends' | 'join'>(
-    inviteRoomCode ? 'join' : 'solo',
+  const [entryMode, setEntryMode] = useState<LandingEntryMode>(
+    initialEntryMode || (inviteRoomCode ? 'join' : 'solo'),
   );
   const [ownerName, setOwnerName] = useState(savedName || '');
   const [roomCode, setRoomCode] = useState(inviteRoomCode || '');
@@ -50,6 +58,24 @@ export function LandingScreen({
       setRoomCode(inviteRoomCode);
     }
   }, [inviteRoomCode]);
+
+  // Keep landing URL synced with selected mode / valid 6-char room code
+  useEffect(() => {
+    syncBrowserPath(buildLandingPath(entryMode, roomCode), false);
+  }, [entryMode, roomCode]);
+
+  // Support browser back/forward on landing routes
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseInitialRoute(window.location.pathname, window.location.search);
+      setEntryMode(parsed.entryMode);
+      if (parsed.roomCode) {
+        setRoomCode(parsed.roomCode);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     const code = roomCode.trim().toUpperCase();

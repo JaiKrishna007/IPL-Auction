@@ -24,6 +24,11 @@ import {
   type ServerHealthResponse,
   type SetSummaryItem,
 } from '../api/client';
+import {
+  buildRoomPath,
+  parseInitialRoute,
+  syncBrowserPath,
+} from '../utils/router';
 import { sound } from '../utils/sound';
 
 const SESSION_KEY = 'ipl_auction_session_id';
@@ -83,11 +88,14 @@ export function useAuctionSocket() {
       return '';
     }
   });
-  const [inviteRoomCode] = useState<string>(() => {
-    if (typeof window === 'undefined') return '';
-    const params = new URLSearchParams(window.location.search);
-    return (params.get('room') || '').trim().toUpperCase();
+  const [initialRoute] = useState(() => {
+    if (typeof window === 'undefined') {
+      return { entryMode: 'solo' as const, roomCode: '' };
+    }
+    return parseInitialRoute(window.location.pathname, window.location.search);
   });
+  const initialEntryMode = initialRoute.entryMode;
+  const inviteRoomCode = initialRoute.roomCode;
 
   const pushToast = useCallback((text: string, tone: ToastItem['tone'] = 'info') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -159,7 +167,8 @@ export function useAuctionSocket() {
       setConnected(true);
       try {
         const storedRoom = localStorage.getItem(ROOM_KEY);
-        if (storedRoom && !inviteRoomCode) {
+        const shouldRejoin = Boolean(storedRoom && (!inviteRoomCode || storedRoom === inviteRoomCode));
+        if (shouldRejoin && storedRoom) {
           socket.emit('room:rejoin', { roomCode: storedRoom, sessionId }, (ack) => {
             if (ack.ok && ack.data) {
               setRoom(ack.data.room);
@@ -312,6 +321,12 @@ export function useAuctionSocket() {
     [emitAck, persistName, pushToast, sessionId],
   );
 
+  // Automatically sync browser URL when room mode, code, or phase changes
+  useEffect(() => {
+    if (!room) return;
+    syncBrowserPath(buildRoomPath(room.config.mode, room.roomCode, room.phase), true);
+  }, [room?.config.mode, room?.roomCode, room?.phase]);
+
   const leaveRoom = useCallback(async () => {
     await emitAck((s, cb) => s.emit('room:leave', cb));
     setRoom(null);
@@ -319,9 +334,7 @@ export function useAuctionSocket() {
     setLastHammer(null);
     try {
       localStorage.removeItem(ROOM_KEY);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('room');
-      window.history.replaceState({}, '', url.toString());
+      syncBrowserPath('/', true);
     } catch {
       // ignore
     }
@@ -470,6 +483,7 @@ export function useAuctionSocket() {
     myTeamId,
     isHost,
     savedName,
+    initialEntryMode,
     inviteRoomCode,
     reactions,
     lastHammer,
