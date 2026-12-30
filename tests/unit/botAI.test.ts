@@ -184,10 +184,10 @@ describe('BotAI.evaluatePlayerForBot & decideBotBid', () => {
       log: [],
     };
 
-    // Even a marquee star stays <= ~₹22.8 Cr on ₹120 Cr Mega purse
+    // Even a marquee star stays <= ~₹25.2 Cr (21% of ₹120 Cr Mega purse)
     for (const id of TEAM_IDS) {
       const val = evaluatePlayerForBot(teams[id], starPlayer, fullRoom);
-      expect(val).toBeLessThanOrEqual(roundCrores(config.purseCr * 0.19));
+      expect(val).toBeLessThanOrEqual(roundCrores(config.purseCr * 0.21));
     }
 
     // Mid-tier player (~80 rating) stays realistic (<= ₹6 Cr)
@@ -201,6 +201,13 @@ describe('BotAI.evaluatePlayerForBot & decideBotBid', () => {
     const marqueeContenders = selectLotBotContenders(starPlayer, fullRoom);
     expect(marqueeContenders.length).toBeGreaterThanOrEqual(1);
     expect(marqueeContenders.length).toBeLessThanOrEqual(3);
+
+    // Across multiple marquee stars, different franchises compete (no identical tie-clipping)
+    const marqueeStars = players.filter((p) => p.set === 'MARQUEE').slice(0, 8);
+    const contenderCombos = new Set(
+      marqueeStars.map((p) => selectLotBotContenders(p, fullRoom).join(',')),
+    );
+    expect(contenderCombos.size).toBeGreaterThanOrEqual(3);
 
     const midContenders = selectLotBotContenders(midPlayer, fullRoom);
     expect(midContenders.length).toBeLessThanOrEqual(2);

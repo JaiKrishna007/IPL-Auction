@@ -414,12 +414,17 @@ export function evaluatePlayerForBot(
     slotMultiple *= 0.8;
   }
 
-  const hardCeiling = config.purseCr * 0.19; // ~₹22.8 Cr on ₹120 Cr Mega / ₹19 Cr on ₹100 Cr Quick
-  const budgetCap = Math.min(
-    disposable * maxSpendRatio,
-    avgPerSlot * slotMultiple,
-    hardCeiling,
+  const hardCeiling = config.purseCr * 0.21; // ~₹25.2 Cr on ₹120 Cr Mega / ₹21 Cr on ₹100 Cr Quick
+  // Apply per-team personality & per-lot variance to the soft budget cap so
+  // different franchises never clip to the exact same rupee ceiling.
+  const capVariance = clamp(
+    0.84 + 0.16 * personality.aggression + noise * 0.14,
+    0.72,
+    1.22,
   );
+  const softBudgetCap =
+    Math.min(disposable * maxSpendRatio, avgPerSlot * slotMultiple) * capVariance;
+  const budgetCap = Math.min(softBudgetCap, hardCeiling);
   const effectiveCap =
     slotsToMin <= 2 ? Math.min(disposable, hardCeiling) : Math.max(player.basePriceCr, budgetCap);
 
@@ -436,11 +441,12 @@ export function evaluatePlayerForBot(
 }
 
 /**
- * Select at most 2–3 bot contenders for a lot (simulating realistic IPL head-to-head
- * rivalries instead of all 9 bots taking turns bidding one by one).
+ * Select at most 2–3 ordered bot contenders for a lot (`[primaryA, primaryB, optionalLateC]`),
+ * ranked by a composite interest score so different franchises compete on different players
+ * instead of the same 2–3 teams winning ties every lot.
  */
 export function selectLotBotContenders(player: Player, roomState: RoomState): TeamId[] {
-  const scored: { teamId: TeamId; maxBid: number }[] = [];
+  const scored: { teamId: TeamId; maxBid: number; interestScore: number }[] = [];
 
   for (const team of Object.values(roomState.teams)) {
     if (!team || !team.isBot) continue;
@@ -449,15 +455,30 @@ export function selectLotBotContenders(player: Player, roomState: RoomState): Te
 
     const maxBid = evaluatePlayerForBot(team, player, roomState);
     if (maxBid >= player.basePriceCr) {
-      scored.push({ teamId: team.teamId, maxBid });
+      const affinityNoise = deterministicNoise(
+        `interest:${roomState.roomCode}:${player.id}:${team.teamId}`,
+      );
+      const loyaltyBoost = player.previousTeamId === team.teamId ? 1.18 : 1.0;
+      const interestScore = maxBid * (0.85 + 0.3 * (affinityNoise * 0.5 + 0.5)) * loyaltyBoost;
+      scored.push({ teamId: team.teamId, maxBid, interestScore });
     }
   }
 
-  scored.sort((a, b) => b.maxBid - a.maxBid);
+  scored.sort((a, b) => b.interestScore - a.interestScore || b.maxBid - a.maxBid);
   if (scored.length === 0) return [];
 
-  // Normal lots get 2 primary rivals; high-demand marquee lots (rating >= 89) can have a 3rd contender
+  // Allow occasional low-demand lots (0 or 1 contender) for realistic base-price buys & unsold lots
+  const demandRoll =
+    deterministicNoise(`demand:${roomState.roomCode}:${player.id}`) * 0.5 + 0.5;
   const isHighDemand = player.set === 'MARQUEE' || player.rating >= 89;
+  if (!isHighDemand && player.rating < 76 && demandRoll < 0.25) {
+    return [];
+  }
+  if (!isHighDemand && player.rating < 82 && demandRoll < 0.35) {
+    return scored.slice(0, 1).map((entry) => entry.teamId);
+  }
+
+  // Normal lots get 2 primary rivals; high-demand marquee lots add a 3rd late swooper
   const maxContenders =
     isHighDemand && scored.length >= 3 && scored[2].maxBid >= player.basePriceCr * 1.6
       ? 3

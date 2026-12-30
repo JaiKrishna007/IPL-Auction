@@ -28,7 +28,6 @@ import {
   decideBotRtmCounter,
   decideBotRtmDecision,
   decideBotRtmMatch,
-  evaluatePlayerForBot,
   selectLotBotContenders,
 } from './BotAI.js';
 import { loadPlayers } from '../dataLoader.js';
@@ -140,7 +139,7 @@ export class AuctionEngine {
   private setProgress: Partial<Record<AuctionSet, number>> = {};
   private setOrderSeen: AuctionSet[] = [];
   private acceleratedDone = false;
-  private lotBotContenders: Set<TeamId> = new Set();
+  private lotBotContenders: TeamId[] = [];
   private lastChallengingBotId: TeamId | null = null;
 
   constructor(options: AuctionEngineOptions) {
@@ -1014,8 +1013,8 @@ export class AuctionEngine {
     auction.upcomingPlayerIds = this.queue.map((p) => p.id);
     auction.unsoldPoolCount = this.room.unsoldPlayers.length;
 
-    // Pick only 2–3 interested bot rivals for realistic head-to-head bidding wars
-    this.lotBotContenders = new Set(selectLotBotContenders(next, this.room));
+    // Pick ordered 2–3 interested bot rivals: [primaryA, primaryB, optionalLateSwooperC]
+    this.lotBotContenders = selectLotBotContenders(next, this.room);
     this.lastChallengingBotId = null;
 
     this.emitState();
@@ -1188,37 +1187,102 @@ export class AuctionEngine {
       return;
     }
 
-    const interestedBots = this.getParticipatingTeams().filter(
-      (team) =>
-        team.isBot &&
-        this.lotBotContenders.has(team.teamId) &&
-        !team.passedCurrent &&
-        team.teamId !== auction.highestBidderTeamId &&
-        decideBotBid(team, auction.currentPlayer!, auction.nextBidCr, this.room),
-    );
+    const primaryPair = this.lotBotContenders.slice(0, 2);
+    const lateSwooperId = this.lotBotContenders[2];
 
-    if (interestedBots.length === 0) return;
+    const eligiblePrimary = primaryPair
+      .map((id) => this.room.teams[id])
+      .filter(
+        (team): team is TeamState =>
+          Boolean(team) &&
+          team.isBot &&
+          !team.passedCurrent &&
+          team.teamId !== auction.highestBidderTeamId &&
+          decideBotBid(team, auction.currentPlayer!, auction.nextBidCr, this.room),
+      );
 
-    // Head-to-head duel: keep the active rival duelist engaged instead of rotating all 9 bots
-    const rankedBots = [...interestedBots].sort(
-      (a, b) =>
-        evaluatePlayerForBot(b, auction.currentPlayer!, this.room) -
-        evaluatePlayerForBot(a, auction.currentPlayer!, this.room),
-    );
-    const preferredRival = this.lastChallengingBotId
-      ? interestedBots.find((t) => t.teamId === this.lastChallengingBotId)
-      : undefined;
-    const chosenBot = preferredRival ?? rankedBots[0];
+    // True 2-team duel: keep the primary pair fighting until one drops out,
+    // only bringing in the 3rd "late swooper" once fewer than 1 primary challenger remains.
+    let interestedBots = eligiblePrimary;
+    if (interestedBots.length === 0 && lateSwooperId) {
+      const swooper = this.room.teams[lateSwooperId];
+      if (
+        swooper &&
+        swooper.isBot &&
+        !swooper.passedCurrent &&
+        swooper.teamId !== auction.highestBidderTeamId &&
+        decideBotBid(swooper, auction.currentPlayer, auction.nextBidCr, this.room)
+      ) {
+        interestedBots = [swooper];
+      }
+    }
+
+    if (interestedBots.length === 0) {
+      // Auto-fold & accelerate gavel when no bots and no other connected humans can/want to bid
+      if (auction.hasBid && auction.highestBidderTeamId) {
+        const otherActiveHumans = this.getParticipatingTeams().filter(
+          (team) =>
+            !team.isBot &&
+            team.connected &&
+            !team.passedCurrent &&
+            team.teamId !== auction.highestBidderTeamId &&
+            canTeamBid(
+              team,
+              auction.currentPlayer!,
+              auction.nextBidCr,
+              this.room.config,
+              auction.highestBidderTeamId,
+            ).allowed,
+        );
+        if (otherActiveHumans.length === 0) {
+          const capEnd = Date.now() + 2000;
+          if (auction.timerEndsAt > capEnd) {
+            auction.timerEndsAt = capEnd;
+            auction.hammerText = 'Going once';
+            this.emitState();
+          }
+        }
+      }
+      return;
+    }
+
+    // Prefer continuing the head-to-head duel with the active rival
+    const chosenBot =
+      (this.lastChallengingBotId
+        ? interestedBots.find((t) => t.teamId === this.lastChallengingBotId)
+        : undefined) ?? interestedBots[0];
     this.lastChallengingBotId = chosenBot.teamId;
 
-    // Stakes-aware pacing: brisk on low bids, slightly tenser during high-value duels
+    // Pacing: brisk bot-vs-bot duel if all connected humans passed/cannot bid;
+    // otherwise stakes-aware pacing (brisk below ₹3 Cr, tenser above ₹10 Cr).
     const [minMs, maxMs] = this.botBidDelayRangeMs;
-    const span = Math.max(0, maxMs - minMs);
-    const stakeFactor =
-      auction.currentBidCr >= 10 ? 0.72 : auction.currentBidCr >= 5 ? 0.45 : 0.1;
-    const delayMin = Math.round(minMs + span * stakeFactor * 0.6);
-    const delayMax = Math.round(Math.min(maxMs, delayMin + Math.max(250, span * 0.45)));
-    const delay = randomInRange(delayMin, delayMax);
+    const anyHumanStillActive = this.getParticipatingTeams().some(
+      (team) =>
+        !team.isBot &&
+        team.connected &&
+        !team.passedCurrent &&
+        canTeamBid(
+          team,
+          auction.currentPlayer!,
+          auction.nextBidCr,
+          this.room.config,
+          auction.highestBidderTeamId,
+        ).allowed,
+    );
+
+    let delay: number;
+    if (!anyHumanStillActive) {
+      const fastMin = Math.min(minMs, 550);
+      const fastMax = Math.min(maxMs, Math.max(fastMin + 80, 900));
+      delay = randomInRange(fastMin, fastMax);
+    } else {
+      const span = Math.max(0, maxMs - minMs);
+      const stakeFactor =
+        auction.currentBidCr >= 10 ? 0.72 : auction.currentBidCr >= 5 ? 0.45 : 0.1;
+      const delayMin = Math.round(minMs + span * stakeFactor * 0.6);
+      const delayMax = Math.round(Math.min(maxMs, delayMin + Math.max(250, span * 0.45)));
+      delay = randomInRange(delayMin, delayMax);
+    }
     const playerId = auction.currentPlayer.id;
     const expectedBid = auction.nextBidCr;
 
