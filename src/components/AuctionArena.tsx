@@ -606,7 +606,9 @@ export function AuctionArena({
               )}
             </div>
           </section>
+        </div>
 
+        <div className="arena-sidebar">
           <section className="up-next-section" aria-label="Up next in auction">
             <div className="up-next-header">
               <div className="up-next-title-group">
@@ -664,9 +666,8 @@ export function AuctionArena({
               </div>
             )}
           </section>
-        </div>
 
-        <aside className="war-room-rail" aria-label="Franchise war room">
+          <aside className="war-room-rail" aria-label="Franchise war room">
           <div className="rail-header">
             <h2 className="section-title">War room</h2>
             <span className="section-hint tabular">
@@ -706,7 +707,8 @@ export function AuctionArena({
               );
             })}
           </div>
-        </aside>
+          </aside>
+        </div>
       </main>
 
       {drawerTeam && (
