@@ -170,7 +170,7 @@ export function UpcomingDrawer({
             type="button"
             role="tab"
             aria-selected={tab === 'next'}
-            className={tab === 'next' ? 'active' : ''}
+            className={`segmented-option ${tab === 'next' ? 'active' : ''}`}
             data-testid="tab-upcoming-next"
             onClick={() => setTab('next')}
           >
@@ -180,7 +180,7 @@ export function UpcomingDrawer({
             type="button"
             role="tab"
             aria-selected={tab === 'sets'}
-            className={tab === 'sets' ? 'active' : ''}
+            className={`segmented-option ${tab === 'sets' ? 'active' : ''}`}
             data-testid="tab-upcoming-sets"
             onClick={() => setTab('sets')}
           >
@@ -192,7 +192,7 @@ export function UpcomingDrawer({
           <Search size={15} className="upcoming-search-icon" aria-hidden="true" />
           <input
             type="search"
-            className="text-input upcoming-search-input"
+            className="upcoming-search-input"
             placeholder="Search player, role, or ex-team..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}

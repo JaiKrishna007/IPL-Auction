@@ -550,11 +550,11 @@ export function AuctionArena({
                 {auction?.bidLog.length || 0} entries
               </span>
             </div>
-            {!auction || auction.bidLog.length === 0 ? (
-              <p className="section-hint">No bids yet on this player.</p>
-            ) : (
-              <div className="bid-log-list">
-                {auction.bidLog.map((entry) => {
+            <div className="bid-log-list">
+              {!auction || auction.bidLog.length === 0 ? (
+                <div className="bid-log-empty">No bids yet on this player.</div>
+              ) : (
+                auction.bidLog.map((entry) => {
                   const cfg = teamConfigMap[entry.teamId];
                   return (
                     <div className="bid-log-row" key={entry.id}>
@@ -583,9 +583,9 @@ export function AuctionArena({
                       </span>
                     </div>
                   );
-                })}
-              </div>
-            )}
+                })
+              )}
+            </div>
           </section>
 
           <section className="up-next-section" aria-label="Up next in auction">
