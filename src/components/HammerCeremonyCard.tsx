@@ -134,7 +134,7 @@ export function HammerCeremonyCard({
             <div className="sold-card-team">
               {isSold && leaderTeamId ? (
                 <>
-                  <TeamLogo team={leaderCfg} teamId={leaderTeamId} size={34} />
+                  <TeamLogo team={leaderCfg} teamId={leaderTeamId} size={36} />
                   <div className="sold-card-team-meta">
                     <span className="sold-card-team-name">
                       {leaderCfg?.name || leaderTeamId}
@@ -153,26 +153,35 @@ export function HammerCeremonyCard({
                 </div>
               )}
             </div>
-            <div className="sold-card-price tabular">
-              {isSold ? formatCrores(priceCr) : formatCrores(player.basePriceCr)}
-            </div>
+            <span className="sold-card-set-tag tabular">
+              {isSold && leaderTeamId ? leaderTeamId : 'IPL 2026'}
+            </span>
           </div>
 
-          <div className="sold-card-body">
+          <div className="sold-card-portrait-stage">
             <div className="sold-card-portrait">
               <PlayerPortrait player={player} team={leaderCfg} size="lg" />
             </div>
-            <div className="sold-card-info">
-              <div className="sold-card-player-name">{player.name}</div>
-              <div className="sold-card-player-meta">
-                {roleLabel(player.role)} · {player.isOverseas ? `${player.nationality}` : 'India'}
-              </div>
-              <div className="sold-card-player-stat tabular">{keyStat(player)}</div>
+            <div className="sold-card-portrait-fade" aria-hidden="true" />
+            <div className={`sold-card-stamp stamp-${variant}`} aria-live="polite">
+              <span className="sold-card-stamp-inner">{stampText}</span>
             </div>
           </div>
 
-          <div className={`sold-card-stamp stamp-${variant}`} aria-live="polite">
-            <span className="sold-card-stamp-inner">{stampText}</span>
+          <div className="sold-card-footer">
+            <div className="sold-card-player-name">{player.name}</div>
+            <div className="sold-card-player-meta">
+              {roleLabel(player.role)} · {player.isOverseas ? `${player.nationality}` : 'India'}
+            </div>
+            <div className="sold-card-player-stat tabular">{keyStat(player)}</div>
+            <div className="sold-card-price-row">
+              <span className="sold-card-price-label">
+                {isSold ? 'Final bid' : 'Base price'}
+              </span>
+              <span className="sold-card-price tabular">
+                {isSold ? formatCrores(priceCr) : formatCrores(player.basePriceCr)}
+              </span>
+            </div>
           </div>
         </div>
       </div>
