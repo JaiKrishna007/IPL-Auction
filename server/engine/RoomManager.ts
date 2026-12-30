@@ -80,6 +80,7 @@ export function sanitizeRoomState(state: RoomState): RoomState {
   }
   return {
     ...state,
+    hostSessionId: '',
     teams: cleanTeams,
   };
 }
@@ -226,6 +227,9 @@ export class RoomManager {
       return this.rejoinRoom(socketId, { roomCode, sessionId });
     }
 
+    if (managed.state.config.mode === 'solo') {
+      return { ok: false, error: 'Cannot join a solo auction room.' };
+    }
     if (managed.state.phase !== 'lobby') {
       return { ok: false, error: 'This auction has already started.' };
     }

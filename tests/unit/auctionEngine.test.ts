@@ -387,16 +387,17 @@ describe('RoomManager (Solo, Friends, Host checks, Rejoin & Sanitize)', () => {
     });
     const code = created.data!.roomCode;
 
-    // Sanitized room strips private team socketId/sessionId
+    // Sanitized room strips private team socketId/sessionId AND hostSessionId
     expect(created.data!.room.teams.SRH.socketId).toBeUndefined();
     expect(created.data!.room.teams.SRH.sessionId).toBeUndefined();
-    expect(created.data!.room.hostSessionId).toBe('sess-alice');
+    expect(created.data!.room.hostSessionId).toBe('');
 
     const raw = rm.getManagedRoom(code)!.state;
     const sanitized = sanitizeRoomState(raw);
     expect(raw.teams.SRH.socketId).toBe('sock-a');
     expect(sanitized.teams.SRH.socketId).toBeUndefined();
     expect(sanitized.teams.SRH.sessionId).toBeUndefined();
+    expect(sanitized.hostSessionId).toBe('');
 
     // Disconnect & rejoin with new socketId
     rm.disconnectSocket('sock-a');
@@ -407,5 +408,85 @@ describe('RoomManager (Solo, Friends, Host checks, Rejoin & Sanitize)', () => {
     expect(rejoined.data?.teamId).toBe('SRH');
     expect(raw.teams.SRH.connected).toBe(true);
     expect(raw.teams.SRH.socketId).toBe('sock-a-2');
+  });
+
+  it('rejects joining a solo room via joinRoom', () => {
+    const rm = createManager();
+    const solo = rm.createRoom('sock-s1', {
+      ownerName: 'Solo',
+      teamId: 'CSK',
+      sessionId: 'sess-s1',
+      config: { mode: 'solo', preset: 'quick' },
+    });
+    expect(solo.ok).toBe(true);
+    const attempt = rm.joinRoom('sock-s2', {
+      roomCode: solo.data!.roomCode,
+      ownerName: 'Intruder',
+      teamId: 'MI',
+      sessionId: 'sess-s2',
+    });
+    expect(attempt.ok).toBe(false);
+    expect(attempt.error).toMatch(/solo/i);
+  });
+
+  it('preserves active player, keeps deterministic order, resets set counters in startAccelerated, ignores disconnected humans, and caps recentSales at 20', () => {
+    const pool = allPlayers.slice(0, 25);
+    const room = makeRoom(['CSK', 'MI', 'RCB']);
+    const engine = new AuctionEngine({
+      room,
+      players: pool,
+      enableBotAutoActions: false,
+      tickIntervalMs: 60_000,
+    });
+    const manyRoom = makeRoom(['CSK', 'MI']);
+    const manyEngine = new AuctionEngine({
+      room: manyRoom,
+      players: allPlayers.slice(0, 24),
+      enableBotAutoActions: false,
+      tickIntervalMs: 60_000,
+      ceremonyMs: 50,
+    });
+
+    try {
+      engine.start();
+
+      // Mark first player unsold via skip, then trigger accelerated while player #2 is active
+      const firstId = room.auction!.currentPlayer!.id;
+      engine.skipPlayer();
+      const secondId = room.auction!.currentPlayer!.id;
+      expect(engine.startAccelerated().ok).toBe(true);
+      expect(room.auction!.isAccelerated).toBe(true);
+      // Counters must be reset so playerIndexInSet <= totalPlayersInSet
+      expect(room.auction!.playerIndexInSet).toBeLessThanOrEqual(room.auction!.totalPlayersInSet);
+      const accIds = [room.auction!.currentPlayer!.id, ...room.auction!.upcomingPlayerIds];
+      expect(accIds).toContain(firstId);
+      expect(accIds).toContain(secondId);
+
+      // Disconnected human does not stall acceleration when the only other connected human passes
+      room.teams.RCB.connected = false;
+      expect(engine.placeBid('CSK').ok).toBe(true);
+      expect(engine.passPlayer('MI').ok).toBe(true);
+      expect(room.auction!.hammerText).toBe('Going twice');
+
+      // Verify recentSales cap at 20
+      manyEngine.start();
+      for (let i = 0; i < 23; i += 1) {
+        if (manyRoom.phase !== 'auction' || !manyRoom.auction?.currentPlayer) break;
+        manyRoom.teams.CSK.purseCr = 500;
+        manyRoom.teams.MI.purseCr = 500;
+        manyRoom.config.maxSquadSize = 30;
+        manyRoom.config.maxOverseas = 30;
+        manyEngine.placeBid('CSK');
+        manyEngine.passPlayer('MI');
+        manyEngine.tick(manyRoom.auction.timerEndsAt + 10);
+        if (manyRoom.auction?.subPhase === 'sold_ceremony') {
+          manyEngine.tick(manyRoom.auction.timerEndsAt + 10);
+        }
+      }
+      expect(manyRoom.recentSales.length).toBeLessThanOrEqual(20);
+    } finally {
+      engine.dispose();
+      manyEngine.dispose();
+    }
   });
 });

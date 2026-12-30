@@ -143,18 +143,6 @@ export function useAuctionSocket() {
     }
   }, [connected, teams.length, players.length, sets.length, rules, serverHealth, loadReferenceData]);
 
-  // Sync myTeamId whenever room state updates
-  const syncMyTeamFromRoom = useCallback(
-    (state: RoomState) => {
-      const entries = Object.values(state.teams);
-      const mine = entries.find((t) => t && t.sessionId === sessionId);
-      if (mine) {
-        setMyTeamId(mine.teamId);
-      }
-    },
-    [sessionId],
-  );
-
   // Establish Socket.IO connection
   useEffect(() => {
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(getSocketUrl(), {
@@ -195,7 +183,6 @@ export function useAuctionSocket() {
       }
       lastSubPhaseRef.current = nextSub;
       setRoom(state);
-      syncMyTeamFromRoom(state);
     };
 
     const handleError = (payload: { message: string }) => {
@@ -248,18 +235,30 @@ export function useAuctionSocket() {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [inviteRoomCode, pushToast, sessionId, syncMyTeamFromRoom]);
+  }, [inviteRoomCode, pushToast, sessionId]);
 
   const emitAck = useCallback(
     <T = undefined>(
       fn: (socket: Socket<ServerToClientEvents, ClientToServerEvents>, cb: (ack: ApiAck<T>) => void) => void,
+      timeoutMs = 12_000,
     ): Promise<ApiAck<T>> => {
       const socket = socketRef.current;
-      if (!socket) {
-        return Promise.resolve({ ok: false, error: 'Not connected to auction server.' });
+      if (!socket || !socket.connected) {
+        return Promise.resolve({ ok: false, error: 'Not connected to auction server. Please wait and retry.' });
       }
       return new Promise((resolve) => {
-        fn(socket, (ack) => resolve(ack));
+        let settled = false;
+        const timer = window.setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          resolve({ ok: false, error: 'Request timed out. Please try again.' });
+        }, timeoutMs);
+        fn(socket, (ack) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(ack);
+        });
       });
     },
     [],
@@ -285,9 +284,6 @@ export function useAuctionSocket() {
         setMyTeamId(ack.data.teamId);
         try {
           localStorage.setItem(ROOM_KEY, ack.data.roomCode);
-          const url = new URL(window.location.href);
-          url.searchParams.delete('room');
-          window.history.replaceState({}, '', url.toString());
         } catch {
           // ignore
         }
@@ -496,7 +492,7 @@ export function useAuctionSocket() {
     socketRef.current?.emit('room:reaction', { emoji });
   }, []);
 
-  const isHost = Boolean(room && room.hostSessionId === sessionId);
+  const isHost = Boolean(room && myTeamId && room.teams[myTeamId]?.isHost);
 
   return {
     connected,

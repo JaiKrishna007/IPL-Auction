@@ -160,6 +160,10 @@ function safeAck<T>(cb: ((ack: ApiAck<T>) => void) | undefined, ack: ApiAck<T>):
 
 io.on('connection', (socket) => {
   socket.on('room:create', (payload, cb) => {
+    if (!payload || typeof payload !== 'object') {
+      safeAck(cb, { ok: false, error: 'Invalid room create payload.' });
+      return;
+    }
     const res = roomManager.createRoom(socket.id, payload);
     if (res.ok && res.data) {
       socket.join(res.data.roomCode);
@@ -168,6 +172,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:join', (payload, cb) => {
+    if (!payload || typeof payload !== 'object') {
+      safeAck(cb, { ok: false, error: 'Invalid room join payload.' });
+      return;
+    }
     const res = roomManager.joinRoom(socket.id, payload);
     if (res.ok && res.data) {
       socket.join(res.data.roomCode);
@@ -176,6 +184,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:rejoin', (payload, cb) => {
+    if (!payload || typeof payload !== 'object') {
+      safeAck(cb, { ok: false, error: 'Invalid room rejoin payload.' });
+      return;
+    }
     const res = roomManager.rejoinRoom(socket.id, payload);
     if (res.ok && res.data) {
       socket.join(res.data.roomCode);
@@ -192,11 +204,16 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:switch_team', (payload, cb) => {
+    if (!payload || typeof payload !== 'object' || !payload.teamId) {
+      safeAck(cb, { ok: false, error: 'Missing teamId.' });
+      return;
+    }
     safeAck(cb, roomManager.switchTeam(socket.id, payload.teamId));
   });
 
   socket.on('room:update_config', (payload, cb) => {
-    safeAck(cb, roomManager.updateConfig(socket.id, payload.config));
+    const cfg = payload && typeof payload === 'object' && payload.config ? payload.config : {};
+    safeAck(cb, roomManager.updateConfig(socket.id, cfg));
   });
 
   socket.on('room:start', (cb) => {
@@ -214,7 +231,11 @@ io.on('connection', (socket) => {
       safeAck(cb, { ok: false, error: 'Auction engine is not started.' });
       return;
     }
-    safeAck(cb, managed.engine.submitRetentions(ref.teamId, payload.playerIds ?? []));
+    const playerIds =
+      payload && typeof payload === 'object' && Array.isArray(payload.playerIds)
+        ? payload.playerIds
+        : [];
+    safeAck(cb, managed.engine.submitRetentions(ref.teamId, playerIds));
   });
 
   socket.on('retention:lock_all', (cb) => {
@@ -273,7 +294,7 @@ io.on('connection', (socket) => {
       safeAck(cb, { ok: false, error: 'Auction is not running.' });
       return;
     }
-    safeAck(cb, managed.engine.submitRtmDecision(ref.teamId, Boolean(payload.useRtm)));
+    safeAck(cb, managed.engine.submitRtmDecision(ref.teamId, Boolean(payload?.useRtm)));
   });
 
   socket.on('auction:rtm_counter', (payload, cb) => {
@@ -287,7 +308,7 @@ io.on('connection', (socket) => {
       safeAck(cb, { ok: false, error: 'Auction is not running.' });
       return;
     }
-    safeAck(cb, managed.engine.submitRtmCounter(ref.teamId, Number(payload.counterBidCr)));
+    safeAck(cb, managed.engine.submitRtmCounter(ref.teamId, Number(payload?.counterBidCr)));
   });
 
   socket.on('auction:rtm_match', (payload, cb) => {
@@ -301,7 +322,7 @@ io.on('connection', (socket) => {
       safeAck(cb, { ok: false, error: 'Auction is not running.' });
       return;
     }
-    safeAck(cb, managed.engine.submitRtmMatch(ref.teamId, Boolean(payload.match)));
+    safeAck(cb, managed.engine.submitRtmMatch(ref.teamId, Boolean(payload?.match)));
   });
 
   socket.on('auction:pause', (cb) => {

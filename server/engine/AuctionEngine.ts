@@ -734,6 +734,22 @@ export class AuctionEngine {
     }
     this.clearBotTimers();
 
+    const auction = this.room.auction;
+    // Preserve any active bidding/RTM player in the unsold pool instead of dropping them
+    if (
+      auction?.currentPlayer &&
+      (auction.subPhase === 'bidding' ||
+        auction.subPhase === 'rtm_decision' ||
+        auction.subPhase === 'rtm_counter' ||
+        auction.subPhase === 'rtm_match')
+    ) {
+      const active = auction.currentPlayer;
+      if (!this.room.unsoldPlayers.some((p) => p.id === active.id)) {
+        this.room.unsoldPlayers.push(active);
+        auction.unsoldCount += 1;
+      }
+    }
+
     if (this.room.unsoldPlayers.length === 0) {
       if (this.queue.length === 0) {
         this.endAuction();
@@ -743,13 +759,19 @@ export class AuctionEngine {
     }
 
     this.acceleratedDone = true;
-    const unsoldBatch = shuffle(this.room.unsoldPlayers);
+    const unsoldBatch = [...this.room.unsoldPlayers].sort(
+      (a, b) =>
+        (a.auctionOrder ?? 9999) - (b.auctionOrder ?? 9999) ||
+        b.rating - a.rating ||
+        a.name.localeCompare(b.name),
+    );
     this.room.unsoldPlayers = [];
     this.queue = unsoldBatch;
+    this.resetSetTrackingForQueue(unsoldBatch);
 
-    if (this.room.auction) {
-      this.room.auction.isAccelerated = true;
-      this.room.auction.unsoldPoolCount = 0;
+    if (auction) {
+      auction.isAccelerated = true;
+      auction.unsoldPoolCount = 0;
     }
 
     this.addLog('phase', `Accelerated round started with ${unsoldBatch.length} unsold players.`);
@@ -917,6 +939,18 @@ export class AuctionEngine {
     this.advanceToNextPlayer();
   }
 
+  private resetSetTrackingForQueue(queue: Player[]): void {
+    this.setTotals = {};
+    this.setProgress = {};
+    this.setOrderSeen = [];
+    for (const p of queue) {
+      this.setTotals[p.set] = (this.setTotals[p.set] ?? 0) + 1;
+      if (!this.setOrderSeen.includes(p.set)) {
+        this.setOrderSeen.push(p.set);
+      }
+    }
+  }
+
   private advanceToNextPlayer(): void {
     this.clearBotTimers();
     const auction = this.room.auction;
@@ -926,8 +960,14 @@ export class AuctionEngine {
     if (!next) {
       if (!this.acceleratedDone && this.room.unsoldPlayers.length > 0) {
         this.acceleratedDone = true;
-        this.queue = shuffle(this.room.unsoldPlayers);
+        this.queue = [...this.room.unsoldPlayers].sort(
+          (a, b) =>
+            (a.auctionOrder ?? 9999) - (b.auctionOrder ?? 9999) ||
+            b.rating - a.rating ||
+            a.name.localeCompare(b.name),
+        );
         this.room.unsoldPlayers = [];
+        this.resetSetTrackingForQueue(this.queue);
         auction.isAccelerated = true;
         this.addLog(
           'phase',
@@ -1084,7 +1124,7 @@ export class AuctionEngine {
     auction.timerEndsAt = Date.now() + this.ceremonyMs;
     auction.rtm = undefined;
 
-    this.room.recentSales = [acquired, ...this.room.recentSales];
+    this.room.recentSales = [acquired, ...this.room.recentSales].slice(0, 20);
 
     auction.bidLog = [
       {
@@ -1121,6 +1161,7 @@ export class AuctionEngine {
 
     return this.getParticipatingTeams().filter((team) => {
       if (excludeTeamId && team.teamId === excludeTeamId) return false;
+      if (!team.isBot && !team.connected) return false;
       if (team.passedCurrent) return false;
       return canTeamBid(
         team,
