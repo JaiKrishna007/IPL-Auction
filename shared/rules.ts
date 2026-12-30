@@ -25,21 +25,21 @@ export const TEAM_IDS: TeamId[] = [
 export const AUCTION_SET_ORDER: AuctionSet[] = [
   'MARQUEE',
   'BATTERS',
-  'WICKETKEEPERS',
   'ALL_ROUNDERS',
+  'WICKETKEEPERS',
   'FAST_BOWLERS',
   'SPINNERS',
   'UNCAPPED',
 ];
 
 export const SET_LABELS: Record<AuctionSet, string> = {
-  MARQUEE: 'Marquee Players',
-  BATTERS: 'Capped Batters',
-  WICKETKEEPERS: 'Wicketkeepers',
-  ALL_ROUNDERS: 'All-Rounders',
-  FAST_BOWLERS: 'Fast Bowlers',
-  SPINNERS: 'Spinners',
-  UNCAPPED: 'Uncapped Stars',
+  MARQUEE: 'Marquee (M1)',
+  BATTERS: 'Set 1 · Batters (BA1)',
+  ALL_ROUNDERS: 'Set 2 · All-Rounders (AL1)',
+  WICKETKEEPERS: 'Set 3 · Wicketkeepers (WK1)',
+  FAST_BOWLERS: 'Set 4 · Fast Bowlers (FA1)',
+  SPINNERS: 'Set 5 · Spinners (SP1)',
+  UNCAPPED: 'Sets 6–10 · Uncapped',
 };
 
 export const RETENTION_CAPPED_SLABS = [18, 14, 11, 18, 14] as const;

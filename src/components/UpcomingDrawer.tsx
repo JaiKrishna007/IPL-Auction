@@ -121,6 +121,7 @@ export function UpcomingDrawer({
         <div className="drawer-player-main">
           <span className="drawer-player-name">{p.name}</span>
           <span className="drawer-player-sub">
+            {p.officialSetCode ? `${p.officialSetCode} · ` : ''}
             {roleLabel(p.role)} · {p.isOverseas ? `${p.nationality}, Overseas` : 'India'}
             {p.previousTeamId ? ` · Ex-${p.previousTeamId}` : ''}
           </span>

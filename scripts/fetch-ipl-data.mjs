@@ -819,17 +819,89 @@ async function main() {
     return clean;
   });
 
-  // Sort nicely by set order then descending rating
+  // Sort in exact official BCCI IPL 2026 set & player order
+  const OFFICIAL_ORDERS = {
+    MARQUEE: [
+      'Jos Buttler', 'Shreyas Iyer', 'Rishabh Pant', 'Kagiso Rabada', 'Arshdeep Singh', 'Mitchell Starc',
+      'Virat Kohli', 'Rohit Sharma', 'Jasprit Bumrah', 'MS Dhoni', 'Hardik Pandya', 'Suryakumar Yadav',
+      'KL Rahul', 'Shubman Gill', 'Sanju Samson', 'Yashasvi Jaiswal', 'Ravindra Jadeja', 'Ruturaj Gaikwad',
+      'Rashid Khan', 'Pat Cummins', 'Travis Head', 'Heinrich Klaasen', 'Cameron Green',
+      'Sunil Narine', 'Andre Russell', 'Mohammed Shami', 'Trent Boult', 'Yuzvendra Chahal', 'Axar Patel',
+    ],
+    BATTERS: [
+      'Devon Conway', 'Jake Fraser-McGurk', 'Cameron Green', 'Sarfaraz Khan', 'David Miller', 'Prithvi Shaw',
+    ],
+    ALL_ROUNDERS: [
+      'Gus Atkinson', 'Wanindu Hasaranga', 'Deepak Hooda', 'Venkatesh Iyer',
+      'Liam Livingstone', 'Wiaan Mulder', 'Rachin Ravindra',
+    ],
+    WICKETKEEPERS: [
+      'Finn Allen', 'Jonny Bairstow', 'KS Bharat', 'Quinton de Kock',
+      'Ben Duckett', 'Rahmanullah Gurbaz', 'Jamie Smith',
+    ],
+    FAST_BOWLERS: [
+      'Gerald Coetzee', 'Akash Deep', 'Jacob Duffy', 'Fazalhaq Farooqi',
+      'Matt Henry', 'Spencer Johnson', 'Shivam Mavi', 'Anrich Nortje', 'Matheesha Pathirana',
+    ],
+    SPINNERS: [
+      'Ravi Bishnoi', 'Rahul Chahar', 'Akeal Hosein', 'Mujeeb Ur Rahman', 'Maheesh Theekshana',
+    ],
+    UNCAPPED: [
+      'Aarya Desai', 'Yash Dhull', 'Abhinav Manohar', 'Anmolpreet Singh', 'Atharva Taide',
+      'Mahipal Lomror', 'Vijay Shankar', 'Prashant Veer', 'Kartik Sharma', 'Vaibhav Sooryavanshi',
+      'Akash Madhwal', 'Simarjeet Singh', 'Kartik Tyagi', 'Karn Sharma', 'Kumar Kartikeya',
+    ],
+  };
+
+  const SET_CODE_MAP = {
+    MARQUEE: 'M1',
+    BATTERS: 'BA1',
+    ALL_ROUNDERS: 'AL1',
+    WICKETKEEPERS: 'WK1',
+    FAST_BOWLERS: 'FA1',
+    SPINNERS: 'SP1',
+  };
+
+  const normName = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const getOfficialRank = (p) => {
+    const list = OFFICIAL_ORDERS[p.set] || [];
+    const target = normName(p.name);
+    const idx = list.findIndex((entry) => normName(entry) === target);
+    return idx === -1 ? 9999 : idx;
+  };
+
+  const getOfficialSetCode = (p) => {
+    if (SET_CODE_MAP[p.set]) return SET_CODE_MAP[p.set];
+    if (p.role === 'BAT') return 'UBA1';
+    if (p.role === 'AR') return 'UAL1';
+    if (p.role === 'WK') return 'UWK1';
+    if (p.bowlingStyle && /spin|orthodox|leg|off|chinaman/i.test(p.bowlingStyle)) return 'USP1';
+    return 'UFA1';
+  };
+
+  // Real BCCI order: M1 -> BA1 -> AL1 -> WK1 -> FA1 -> SP1 -> Uncapped (UBA1..USP1)
   const SET_RANK = {
     MARQUEE: 1,
     BATTERS: 2,
-    WICKETKEEPERS: 3,
-    ALL_ROUNDERS: 4,
+    ALL_ROUNDERS: 3,
+    WICKETKEEPERS: 4,
     FAST_BOWLERS: 5,
     SPINNERS: 6,
     UNCAPPED: 7,
   };
-  players.sort((a, b) => SET_RANK[a.set] - SET_RANK[b.set] || b.rating - a.rating || a.name.localeCompare(b.name));
+
+  players.sort(
+    (a, b) =>
+      SET_RANK[a.set] - SET_RANK[b.set] ||
+      getOfficialRank(a) - getOfficialRank(b) ||
+      b.rating - a.rating ||
+      a.name.localeCompare(b.name),
+  );
+
+  players.forEach((p, idx) => {
+    p.officialSetCode = getOfficialSetCode(p);
+    p.auctionOrder = idx + 1;
+  });
 
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(path.join(DATA_DIR, 'teams.json'), `${JSON.stringify(teams, null, 2)}\n`, 'utf8');

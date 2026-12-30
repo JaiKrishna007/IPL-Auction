@@ -75,15 +75,22 @@ function makeRoom(teamIds: TeamId[], configOverrides: Partial<RoomConfig> = {}):
 }
 
 describe('buildAuctionPool', () => {
-  it('excludes retained players and keeps all MARQUEE players in quick preset', () => {
-    const marquee = allPlayers.filter((p) => p.set === 'MARQUEE');
-    const retainedIds = new Set([marquee[0].id, marquee[1].id]);
-    const pool = buildAuctionPool(allPlayers, 'quick', retainedIds);
+  it('excludes retained players, keeps all MARQUEE players in quick preset, and preserves exact official auctionOrder deterministically', () => {
+    const retainedIds = new Set(allPlayers.filter((p) => p.previousTeamId === 'CSK').slice(0, 3).map((p) => p.id));
+    const quickPoolA = buildAuctionPool(allPlayers, 'quick', retainedIds);
+    const quickPoolB = buildAuctionPool(allPlayers, 'quick', retainedIds);
+    expect(quickPoolA.map((p) => p.id)).toEqual(quickPoolB.map((p) => p.id));
 
-    expect(pool.some((p) => p.id === marquee[0].id)).toBe(false);
-    expect(pool.some((p) => p.id === marquee[1].id)).toBe(false);
-    expect(pool.filter((p) => p.set === 'MARQUEE').length).toBe(marquee.length - 2);
-    expect(pool.length).toBeLessThan(allPlayers.length);
+    const megaPoolA = buildAuctionPool(allPlayers, 'mega', new Set());
+    const megaPoolB = buildAuctionPool(allPlayers, 'mega', new Set());
+    expect(megaPoolA.map((p) => p.id)).toEqual(megaPoolB.map((p) => p.id));
+    for (let i = 1; i < megaPoolA.length; i += 1) {
+      expect(megaPoolA[i].auctionOrder!).toBeGreaterThan(megaPoolA[i - 1].auctionOrder!);
+    }
+    expect(quickPoolA.some((p) => retainedIds.has(p.id))).toBe(false);
+    const marqueeInAll = allPlayers.filter((p) => p.set === 'MARQUEE' && !retainedIds.has(p.id));
+    const marqueeInQuick = quickPoolA.filter((p) => p.set === 'MARQUEE');
+    expect(marqueeInQuick).toHaveLength(marqueeInAll.length);
   });
 });
 

@@ -32,6 +32,13 @@ export interface SetSummaryItem {
   id: AuctionSet;
   label: string;
   count: number;
+  players?: {
+    id: string;
+    name: string;
+    auctionOrder?: number;
+    officialSetCode?: string;
+    basePriceCr: number;
+  }[];
 }
 
 export interface RulesResponse {

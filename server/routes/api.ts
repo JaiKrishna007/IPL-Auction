@@ -163,17 +163,35 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     res.json(player);
   });
 
-  // 8. Auction sets summary
+  // 8. Auction sets summary in official BCCI IPL 2026 order
   router.get('/sets', (_req, res) => {
-    const counts = new Map<AuctionSet, number>();
-    for (const set of AUCTION_SET_ORDER) counts.set(set, 0);
-    for (const p of players) counts.set(p.set, (counts.get(p.set) ?? 0) + 1);
+    const grouped = new Map<AuctionSet, Player[]>();
+    for (const set of AUCTION_SET_ORDER) grouped.set(set, []);
+    for (const p of players) {
+      const bucket = grouped.get(p.set);
+      if (bucket) bucket.push(p);
+    }
     res.json(
-      AUCTION_SET_ORDER.map((id) => ({
-        id,
-        label: SET_LABELS[id],
-        count: counts.get(id) ?? 0,
-      })),
+      AUCTION_SET_ORDER.map((id) => {
+        const list = (grouped.get(id) ?? []).sort(
+          (a, b) =>
+            (a.auctionOrder ?? 9999) - (b.auctionOrder ?? 9999) ||
+            b.rating - a.rating ||
+            a.name.localeCompare(b.name),
+        );
+        return {
+          id,
+          label: SET_LABELS[id],
+          count: list.length,
+          players: list.map((p) => ({
+            id: p.id,
+            name: p.name,
+            auctionOrder: p.auctionOrder,
+            officialSetCode: p.officialSetCode,
+            basePriceCr: p.basePriceCr,
+          })),
+        };
+      }),
     );
   });
 

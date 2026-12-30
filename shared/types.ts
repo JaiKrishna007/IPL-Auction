@@ -53,6 +53,8 @@ export interface Player {
   battingStyle: string;
   bowlingStyle: string;
   set: AuctionSet;
+  officialSetCode?: string;
+  auctionOrder?: number;
   basePriceCr: number;
   previousTeamId: TeamId | null;
   iplStats: IPLStats;

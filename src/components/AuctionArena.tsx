@@ -655,7 +655,7 @@ export function AuctionArena({
                       <div className="up-next-info">
                         <span className="up-next-name">{p.name}</span>
                         <span className="up-next-meta">
-                          #{idx + 1} · {roleLabel(p.role)} · {SET_LABELS[p.set]}
+                          #{idx + 1} · {p.officialSetCode || SET_LABELS[p.set]} · {roleLabel(p.role)}
                         </span>
                       </div>
                       <span className="up-next-base tabular">{formatCrores(p.basePriceCr)}</span>

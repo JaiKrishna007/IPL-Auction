@@ -98,13 +98,20 @@ export function buildAuctionPool(
   const pool: Player[] = [];
 
   for (const set of AUCTION_SET_ORDER) {
-    const inSet = available.filter((p) => p.set === set);
+    const inSet = available
+      .filter((p) => p.set === set)
+      .sort(
+        (a, b) =>
+          (a.auctionOrder ?? 9999) - (b.auctionOrder ?? 9999) ||
+          b.rating - a.rating ||
+          a.name.localeCompare(b.name),
+      );
     if (preset === 'quick') {
       const cap = QUICK_SET_CAPS[set];
-      const top = [...inSet].sort((a, b) => b.rating - a.rating).slice(0, cap);
-      pool.push(...shuffle(top));
+      // Preserve official BCCI set order deterministically (no shuffling)
+      pool.push(...inSet.slice(0, cap));
     } else {
-      pool.push(...shuffle(inSet));
+      pool.push(...inSet);
     }
   }
 
