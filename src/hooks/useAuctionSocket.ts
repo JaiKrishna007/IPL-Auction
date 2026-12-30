@@ -53,6 +53,7 @@ export interface ToastItem {
 
 export function useAuctionSocket() {
   const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null);
+  const lastSubPhaseRef = useRef<string | null>(null);
   const [sessionId] = useState<string>(() => getOrCreateSessionId());
   const [connected, setConnected] = useState(false);
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -168,6 +169,11 @@ export function useAuctionSocket() {
     };
 
     const handleState = (state: RoomState) => {
+      const nextSub = state.auction?.subPhase ?? null;
+      if (nextSub === 'rtm_decision' && lastSubPhaseRef.current !== 'rtm_decision') {
+        sound.playRtm();
+      }
+      lastSubPhaseRef.current = nextSub;
       setRoom(state);
       syncMyTeamFromRoom(state);
     };

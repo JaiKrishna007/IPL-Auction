@@ -66,6 +66,7 @@ export function AuctionArena({
   const [upcomingInitialTab, setUpcomingInitialTab] = useState<UpcomingTab>('next');
   const [upcomingInitialSet, setUpcomingInitialSet] = useState<UpcomingSetFilter | undefined>(undefined);
   const lastTickSecRef = useRef<number | null>(null);
+  const prevPlayerIdRef = useRef<string | null>(null);
 
   const playerMap = useMemo(() => {
     const map = new Map<string, Player>();
@@ -117,6 +118,15 @@ export function AuctionArena({
   const ringOffset = RING_CIRCUMFERENCE * (1 - progressRatio);
   const isUrgent = Boolean(auction && auction.subPhase === 'bidding' && !auction.paused && remainingMs <= 3000 && remainingMs > 0);
 
+  // Subtle entrance cue when a new player enters the podium (skip initial mount)
+  useEffect(() => {
+    const id = player?.id ?? null;
+    if (prevPlayerIdRef.current !== null && id && id !== prevPlayerIdRef.current) {
+      sound.playNewPlayer();
+    }
+    prevPlayerIdRef.current = id;
+  }, [player?.id]);
+
   // Subtle audio countdown tick in last 3 seconds
   useEffect(() => {
     if (!auction || auction.subPhase !== 'bidding' || auction.paused) {
@@ -125,7 +135,7 @@ export function AuctionArena({
     }
     if (secondsLeft <= 3 && secondsLeft >= 1 && lastTickSecRef.current !== secondsLeft) {
       lastTickSecRef.current = secondsLeft;
-      sound.playTick(secondsLeft === 1);
+      sound.playTick(secondsLeft <= 2);
     } else if (secondsLeft > 3) {
       lastTickSecRef.current = null;
     }
@@ -490,7 +500,10 @@ export function AuctionArena({
                 className="btn-primary bid-cta tabular"
                 data-testid="btn-place-bid"
                 disabled={!bidEligibility.allowed}
-                onClick={() => onPlaceBid(player.id, auction.nextBidCr)}
+                onClick={() => {
+                  sound.unlock();
+                  onPlaceBid(player.id, auction.nextBidCr);
+                }}
               >
                 {auction.hasBid
                   ? `Bid ${formatCrores(auction.nextBidCr)}`
@@ -508,7 +521,11 @@ export function AuctionArena({
                   !myTeam ||
                   auction.highestBidderTeamId === myTeamId
                 }
-                onClick={onPass}
+                onClick={() => {
+                  sound.unlock();
+                  sound.playPass();
+                  onPass();
+                }}
               >
                 {hasPassed ? 'Passed' : 'Pass'}
               </button>

@@ -21,6 +21,10 @@ export function App() {
   const toggleMute = () => {
     const next = sound.toggleMute();
     setMuted(next);
+    if (!next) {
+      sound.unlock();
+      sound.playConfirm();
+    }
   };
 
   const { room } = auctionSocket;
