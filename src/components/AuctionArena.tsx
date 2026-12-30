@@ -5,6 +5,7 @@ import { canTeamBid, formatCrores, SET_LABELS } from '../../shared/rules';
 import { fetchPlayerById } from '../api/client';
 import { getParticipatingTeams, roleLabel } from '../utils/auction';
 import { sound } from '../utils/sound';
+import { HammerCeremonyCard } from './HammerCeremonyCard';
 import { PlayerPortrait } from './PlayerPortrait';
 import { RtmPanel } from './RtmPanel';
 import { SquadDrawer } from './SquadDrawer';
@@ -348,26 +349,15 @@ export function AuctionArena({
               style={podiumGlowStyle}
             >
               {(auction.subPhase === 'sold_ceremony' || auction.subPhase === 'unsold_ceremony') && (
-                <div className="ceremony-overlay" data-testid="hammer-ceremony">
-                  <div
-                    className={`ceremony-stamp ${auction.subPhase === 'sold_ceremony' ? 'sold' : 'unsold'}`}
-                  >
-                    {auction.subPhase === 'sold_ceremony' ? 'SOLD' : 'UNSOLD'}
-                  </div>
-                  {auction.subPhase === 'sold_ceremony' && leaderTeamId && (
-                    <>
-                      <TeamLogo team={leaderCfg} teamId={leaderTeamId} size={58} />
-                      <div className="ceremony-detail tabular">
-                        {player.name} to {leaderCfg?.name || leaderTeamId} for {formatCrores(auction.currentBidCr)}
-                      </div>
-                    </>
-                  )}
-                  {auction.subPhase === 'unsold_ceremony' && (
-                    <div className="ceremony-detail">
-                      {auction.hammerText || `${player.name} goes unsold`}
-                    </div>
-                  )}
-                </div>
+                <HammerCeremonyCard
+                  player={player}
+                  isSold={auction.subPhase === 'sold_ceremony'}
+                  leaderTeamId={leaderTeamId}
+                  leaderCfg={leaderCfg}
+                  priceCr={auction.currentBidCr}
+                  soldCount={auction.soldCount}
+                  hammerText={auction.hammerText}
+                />
               )}
 
               <div className="podium-grid">

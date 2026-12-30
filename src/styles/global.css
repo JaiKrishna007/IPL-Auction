@@ -1235,46 +1235,467 @@ a:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  background-color: rgba(8, 13, 26, 0.88);
-  backdrop-filter: blur(6px);
-  padding: 24px;
+  gap: 14px;
+  background: radial-gradient(circle at center, rgba(16, 24, 43, 0.88) 0%, rgba(4, 8, 18, 0.94) 100%);
+  backdrop-filter: blur(8px);
+  padding: 20px;
   text-align: center;
-  animation: ceremonyIn 240ms var(--ease-out);
+  overflow: hidden;
+  animation: ceremonyIn 220ms var(--ease-out);
+}
+
+.ceremony-variant-blockbuster {
+  background: radial-gradient(circle at center, rgba(232, 185, 49, 0.2) 0%, rgba(8, 13, 26, 0.94) 68%);
+}
+
+.ceremony-variant-rtm {
+  background: radial-gradient(circle at center, rgba(56, 189, 248, 0.16) 0%, rgba(8, 13, 26, 0.94) 68%);
+}
+
+.ceremony-variant-unsold {
+  background: radial-gradient(circle at center, rgba(229, 72, 77, 0.16) 0%, rgba(8, 13, 26, 0.94) 70%);
 }
 
 @keyframes ceremonyIn {
   from {
     opacity: 0;
-    transform: scale(0.96);
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
-.ceremony-stamp {
+.sold-card-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1100px;
+  max-width: 100%;
+}
+
+.sold-card-shockwave {
+  position: absolute;
+  inset: -10px;
+  border-radius: 26px;
+  border: 2px solid rgba(232, 185, 49, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  animation: stampShockwave 520ms var(--ease-out) 280ms both;
+}
+
+.ceremony-variant-unsold .sold-card-shockwave {
+  border-color: rgba(229, 72, 77, 0.55);
+}
+
+.ceremony-variant-rtm .sold-card-shockwave {
+  border-color: rgba(56, 189, 248, 0.75);
+}
+
+@keyframes stampShockwave {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+/* Collectible Sold / RTM / Unsold Card */
+.sold-card {
+  position: relative;
+  width: min(390px, calc(100vw - 64px));
+  border-radius: 20px;
+  padding: 16px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--card-primary) 26%, #10182b) 0%, #0b1222 55%, color-mix(in srgb, var(--card-secondary) 32%, #080d1a) 100%);
+  border: 1.5px solid color-mix(in srgb, var(--card-accent) 55%, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.58),
+    0 0 38px color-mix(in srgb, var(--card-primary) 30%, transparent);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  transform-style: preserve-3d;
+}
+
+.sold-card.variant-stamp-slam {
+  animation:
+    ceremonyStampSlam 340ms var(--ease-out) both,
+    cardRecoil 260ms ease-out 280ms;
+}
+
+.sold-card.variant-card-flip {
+  animation:
+    ceremonyCardFlip 520ms cubic-bezier(0.2, 0.85, 0.25, 1) both,
+    cardRecoil 240ms ease-out 440ms;
+}
+
+.sold-card.variant-foil-deal {
+  animation:
+    ceremonyFoilDeal 420ms var(--ease-out) both,
+    cardRecoil 240ms ease-out 340ms;
+}
+
+.sold-card.variant-blockbuster {
+  border-width: 2px;
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, 0.65),
+    0 0 56px rgba(232, 185, 49, 0.42);
+  animation:
+    ceremonyBlockbuster 520ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    cardRecoil 300ms ease-out 380ms;
+}
+
+.sold-card.variant-rtm {
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 0 44px rgba(56, 189, 248, 0.32);
+  animation:
+    ceremonyCardFlip 480ms cubic-bezier(0.2, 0.85, 0.25, 1) both,
+    cardRecoil 260ms ease-out 400ms;
+}
+
+.sold-card.variant-unsold {
+  filter: saturate(0.45);
+  animation: ceremonyUnsoldDrop 380ms var(--ease-out) both;
+}
+
+@keyframes ceremonyStampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ceremonyCardFlip {
+  0% {
+    opacity: 0;
+    transform: rotateY(-82deg) scale(0.86);
+  }
+  65% {
+    opacity: 1;
+    transform: rotateY(10deg) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes ceremonyFoilDeal {
+  0% {
+    opacity: 0;
+    transform: translateX(-64px) rotate(-6deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes ceremonyBlockbuster {
+  0% {
+    opacity: 0;
+    transform: translateY(44px) scale(0.76) rotateX(18deg);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.04) rotateX(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(0deg);
+  }
+}
+
+@keyframes ceremonyUnsoldDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardRecoil {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  30% {
+    transform: scale(0.97) translateY(3px) rotate(-0.8deg);
+  }
+  65% {
+    transform: scale(1.01) translateY(-1px) rotate(0.4deg);
+  }
+  100% {
+    transform: scale(1) translateY(0) rotate(0deg);
+  }
+}
+
+/* Foil sweep sheen across the card */
+.sold-card-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+  animation: foilSweep 820ms var(--ease-out) 220ms both;
+}
+
+.sold-card.variant-blockbuster .sold-card-sheen {
+  animation: foilSweep 820ms var(--ease-out) 180ms 2;
+}
+
+.sold-card.variant-unsold .sold-card-sheen {
+  display: none;
+}
+
+@keyframes foilSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(120%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.sold-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sold-card-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sold-card-team-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sold-card-team-name {
   font-family: var(--font-display);
-  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sold-card-team-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.sold-card-price {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+
+.sold-card-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.sold-card-portrait {
+  width: 96px;
+  height: 112px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.sold-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sold-card-player-name {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.sold-card-player-meta {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.sold-card-player-stat {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+
+/* Rubber Stamp Slammed Directly Onto the Card */
+.sold-card-stamp {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  z-index: 3;
+  padding: 5px 14px;
+  border-radius: 10px;
+  border: 3.5px solid var(--accent-emerald);
+  background-color: rgba(8, 13, 26, 0.82);
+  box-shadow:
+    inset 0 0 0 2px rgba(8, 13, 26, 0.9),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+  color: var(--accent-emerald);
+  pointer-events: none;
+  transform: rotate(-12deg);
+  opacity: 0;
+  animation: stampSlam 340ms cubic-bezier(0.22, 1.4, 0.36, 1) 240ms both;
+}
+
+.sold-card-stamp.stamp-card-flip,
+.sold-card-stamp.stamp-rtm {
+  animation-delay: 380ms;
+}
+
+.sold-card-stamp.stamp-blockbuster {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  box-shadow:
+    inset 0 0 0 2px rgba(8, 13, 26, 0.9),
+    0 0 26px rgba(232, 185, 49, 0.45);
+  animation-delay: 330ms;
+}
+
+.sold-card-stamp.stamp-rtm {
+  border-color: #38bdf8;
+  color: #38bdf8;
+  box-shadow:
+    inset 0 0 0 2px rgba(8, 13, 26, 0.9),
+    0 0 24px rgba(56, 189, 248, 0.42);
+}
+
+.sold-card-stamp.stamp-unsold {
+  border-color: var(--accent-crimson);
+  color: var(--accent-crimson);
+  box-shadow:
+    inset 0 0 0 2px rgba(8, 13, 26, 0.9),
+    0 10px 24px rgba(229, 72, 77, 0.32);
+}
+
+.sold-card-stamp-inner {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.1em;
   line-height: 1;
 }
 
-.ceremony-stamp.sold {
-  color: var(--accent-emerald);
+.sold-card-stamp.stamp-rtm .sold-card-stamp-inner {
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
 }
 
-.ceremony-stamp.unsold {
-  color: var(--accent-crimson);
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: rotate(-22deg) scale(2.8);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(-11deg) scale(0.92);
+  }
+  78% {
+    opacity: 1;
+    transform: rotate(-13deg) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(1);
+  }
+}
+
+/* Celebratory CSS sparks */
+.sold-sparks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.sold-spark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  opacity: 0;
+  animation: sparkBurst 680ms var(--ease-out) var(--sd, 0.28s) both;
+}
+
+.sold-sparks.is-blockbuster .sold-spark {
+  width: 9px;
+  height: 9px;
+}
+
+@keyframes sparkBurst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(var(--sx) * 0.25), calc(var(--sy) * 0.25)) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sx), var(--sy)) scale(0.2);
+  }
 }
 
 .ceremony-detail {
   font-family: var(--font-display);
-  font-size: var(--text-heading);
+  font-size: var(--text-body);
   font-weight: 700;
   color: var(--text-primary);
+  opacity: 0;
+  animation: ceremonyIn 280ms var(--ease-out) 300ms forwards;
 }
 
 /* Action Controls Bar */
