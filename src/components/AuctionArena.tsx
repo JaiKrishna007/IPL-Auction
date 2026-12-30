@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Pause, Play, SkipForward, Square, Volume2, VolumeX } from 'lucide-react';
-import type { ReactionEvent, RoomState, TeamConfig, TeamId } from '../../shared/types';
+import { FastForward, ListOrdered, Pause, Play, SkipForward, Square, Volume2, VolumeX } from 'lucide-react';
+import type { AuctionSet, Player, ReactionEvent, RoomState, TeamConfig, TeamId } from '../../shared/types';
 import { canTeamBid, formatCrores, SET_LABELS } from '../../shared/rules';
 import { getParticipatingTeams, roleLabel } from '../utils/auction';
 import { sound } from '../utils/sound';
@@ -8,9 +8,11 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { RtmPanel } from './RtmPanel';
 import { SquadDrawer } from './SquadDrawer';
 import { TeamLogo } from './TeamLogo';
+import { UpcomingDrawer, type UpcomingSetFilter, type UpcomingTab } from './UpcomingDrawer';
 
 interface AuctionArenaProps {
   room: RoomState;
+  players: Player[];
   teamConfigMap: Record<TeamId, TeamConfig>;
   myTeamId: TeamId | null;
   isHost: boolean;
@@ -37,6 +39,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function AuctionArena({
   room,
+  players,
   teamConfigMap,
   myTeamId,
   isHost,
@@ -59,7 +62,37 @@ export function AuctionArena({
   const auction = room.auction;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [drawerTeamId, setDrawerTeamId] = useState<TeamId | null>(null);
+  const [upcomingOpen, setUpcomingOpen] = useState(false);
+  const [upcomingInitialTab, setUpcomingInitialTab] = useState<UpcomingTab>('next');
+  const [upcomingInitialSet, setUpcomingInitialSet] = useState<UpcomingSetFilter | undefined>(undefined);
   const lastTickSecRef = useRef<number | null>(null);
+
+  const playerMap = useMemo(() => {
+    const map = new Map<string, Player>();
+    for (const p of players) map.set(p.id, p);
+    return map;
+  }, [players]);
+
+  const upcomingPlayers = useMemo(() => {
+    const ids = auction?.upcomingPlayerIds || [];
+    const list: Player[] = [];
+    for (const id of ids) {
+      const p = playerMap.get(id);
+      if (p) list.push(p);
+    }
+    return list;
+  }, [auction?.upcomingPlayerIds, playerMap]);
+
+  const nextSet: AuctionSet | null = useMemo(() => {
+    if (!auction?.currentSet) return upcomingPlayers[0]?.set ?? null;
+    return upcomingPlayers.find((p) => p.set !== auction.currentSet)?.set ?? null;
+  }, [upcomingPlayers, auction?.currentSet]);
+
+  const openUpcoming = (tab: UpcomingTab, setFilter?: UpcomingSetFilter) => {
+    setUpcomingInitialTab(tab);
+    setUpcomingInitialSet(setFilter);
+    setUpcomingOpen(true);
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 120);
@@ -211,6 +244,16 @@ export function AuctionArena({
         </div>
 
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn-icon tabular"
+            onClick={() => openUpcoming('next')}
+            data-testid="btn-open-upcoming"
+            title="View upcoming players and next sets"
+          >
+            <ListOrdered size={15} />
+            <span>Upcoming ({auction?.queueRemaining ?? 0})</span>
+          </button>
           <button
             type="button"
             className="btn-icon"
@@ -544,6 +587,64 @@ export function AuctionArena({
               </div>
             )}
           </section>
+
+          <section className="up-next-section" aria-label="Up next in auction">
+            <div className="up-next-header">
+              <div className="up-next-title-group">
+                <h2 className="section-title">Up next</h2>
+                {nextSet && (
+                  <span className="section-hint">
+                    Next set: {SET_LABELS[nextSet]}
+                  </span>
+                )}
+              </div>
+              <div className="up-next-actions">
+                {nextSet && (
+                  <button
+                    type="button"
+                    className="btn-link"
+                    data-testid="btn-view-next-set"
+                    onClick={() => openUpcoming('sets', nextSet)}
+                  >
+                    View next set
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-link"
+                  data-testid="btn-view-full-queue"
+                  onClick={() => openUpcoming('next')}
+                >
+                  Full queue ({auction?.queueRemaining ?? 0})
+                </button>
+              </div>
+            </div>
+            {upcomingPlayers.length === 0 ? (
+              <p className="section-hint">
+                {room.unsoldPlayers.length > 0
+                  ? `${room.unsoldPlayers.length} unsold players queued for the accelerated round.`
+                  : 'No more players remaining after this lot.'}
+              </p>
+            ) : (
+              <div className="up-next-grid">
+                {upcomingPlayers.slice(0, 3).map((p, idx) => {
+                  const pCfg = p.previousTeamId ? teamConfigMap[p.previousTeamId] : undefined;
+                  return (
+                    <div className="up-next-item" key={p.id}>
+                      <PlayerPortrait player={p} team={pCfg} size="sm" />
+                      <div className="up-next-info">
+                        <span className="up-next-name">{p.name}</span>
+                        <span className="up-next-meta">
+                          #{idx + 1} · {roleLabel(p.role)} · {SET_LABELS[p.set]}
+                        </span>
+                      </div>
+                      <span className="up-next-base tabular">{formatCrores(p.basePriceCr)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
 
         <aside className="war-room-rail" aria-label="Franchise war room">
@@ -595,6 +696,19 @@ export function AuctionArena({
           teamConfig={teamConfigMap[drawerTeam.teamId]}
           config={room.config}
           onClose={() => setDrawerTeamId(null)}
+        />
+      )}
+
+      {upcomingOpen && (
+        <UpcomingDrawer
+          upcomingPlayers={upcomingPlayers}
+          unsoldPlayers={room.unsoldPlayers}
+          currentSet={auction?.currentSet ?? null}
+          nextSet={nextSet}
+          teamConfigMap={teamConfigMap}
+          initialTab={upcomingInitialTab}
+          initialSet={upcomingInitialSet}
+          onClose={() => setUpcomingOpen(false)}
         />
       )}
     </div>

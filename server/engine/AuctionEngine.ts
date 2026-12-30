@@ -902,6 +902,7 @@ export class AuctionEngine {
       unsoldCount: 0,
       isAccelerated: false,
       queueRemaining: this.queue.length,
+      upcomingPlayerIds: this.queue.map((p) => p.id),
       unsoldPoolCount: 0,
     };
 
@@ -959,6 +960,7 @@ export class AuctionEngine {
     auction.rtm = undefined;
     auction.hammerText = undefined;
     auction.queueRemaining = this.queue.length;
+    auction.upcomingPlayerIds = this.queue.map((p) => p.id);
     auction.unsoldPoolCount = this.room.unsoldPlayers.length;
 
     this.emitState();

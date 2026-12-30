@@ -74,6 +74,7 @@ export function App() {
       {room && room.phase === 'auction' && (
         <AuctionArena
           room={room}
+          players={auctionSocket.players}
           teamConfigMap={teamConfigMap}
           myTeamId={auctionSocket.myTeamId}
           isHost={auctionSocket.isHost}

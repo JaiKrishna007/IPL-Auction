@@ -153,6 +153,7 @@ export interface AuctionState {
   unsoldCount: number;
   isAccelerated: boolean;
   queueRemaining: number;
+  upcomingPlayerIds: string[];
   unsoldPoolCount: number;
   hammerText?: string;
 }

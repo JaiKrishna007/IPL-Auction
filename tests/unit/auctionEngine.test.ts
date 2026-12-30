@@ -257,6 +257,21 @@ describe('AuctionEngine state transitions', () => {
     expect(room.teams.MI.retentionsSubmitted).toBe(true);
     expect(room.teams.MI.squad).toHaveLength(0);
     expect(room.teams.MI.rtmCardsLeft).toBe(6);
+
+    // upcomingPlayerIds matches queueRemaining, excludes current & retained players
+    const firstAuction = room.auction!;
+    const initialRemaining = firstAuction.queueRemaining;
+    const firstPlayerId = firstAuction.currentPlayer!.id;
+    expect(firstAuction.upcomingPlayerIds).toHaveLength(initialRemaining);
+    expect(firstAuction.upcomingPlayerIds).not.toContain(firstPlayerId);
+    for (const retained of cskPlayers) {
+      expect(firstAuction.upcomingPlayerIds).not.toContain(retained.id);
+    }
+    const expectedNextId = firstAuction.upcomingPlayerIds[0];
+    engine.skipPlayer();
+    expect(room.auction!.currentPlayer!.id).toBe(expectedNextId);
+    expect(room.auction!.upcomingPlayerIds).toHaveLength(initialRemaining - 1);
+    expect(room.auction!.upcomingPlayerIds).not.toContain(expectedNextId);
   });
 });
 
