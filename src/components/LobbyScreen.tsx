@@ -1,7 +1,8 @@
 import { Check, Copy, Link2, LogOut, Play, Volume2, VolumeX } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RoomConfig, RoomPreset, RoomState, TeamConfig, TeamId } from '../../shared/types';
 import { TEAM_IDS } from '../../shared/rules';
+import { fetchTeamDetails, type TeamDetailsResponse } from '../api/client';
 import { getParticipatingTeams, isTeamParticipating } from '../utils/auction';
 import { TeamLogo } from './TeamLogo';
 
@@ -36,6 +37,21 @@ export function LobbyScreen({
 }: LobbyScreenProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [selectedTeamDetails, setSelectedTeamDetails] = useState<TeamDetailsResponse | null>(null);
+
+  useEffect(() => {
+    if (!myTeamId) {
+      setSelectedTeamDetails(null);
+      return;
+    }
+    let active = true;
+    void fetchTeamDetails(myTeamId).then((data) => {
+      if (active) setSelectedTeamDetails(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [myTeamId]);
 
   const participatingTeams = getParticipatingTeams(room);
   const humanCount = participatingTeams.filter((t) => !t.isBot).length;
@@ -128,6 +144,9 @@ export function LobbyScreen({
             </h1>
             <span className="section-hint tabular">
               {humanCount} human {humanCount === 1 ? 'owner' : 'owners'} joined
+              {selectedTeamDetails && selectedTeamDetails.id === myTeamId
+                ? ` · ${selectedTeamDetails.eligibleRetentionCount} eligible 2026 players for retentions`
+                : ''}
             </span>
           </div>
 

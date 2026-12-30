@@ -9,7 +9,7 @@ import {
   MAX_RETENTIONS_UNCAPPED,
   roundCrores,
 } from '../../shared/rules';
-import { apiUrl } from '../config';
+import { fetchTeamRetentions } from '../api/client';
 import { getParticipatingTeams, roleLabel } from '../utils/auction';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
@@ -45,7 +45,7 @@ export function RetentionScreen({
     myTeam?.squad.filter((p) => p.isRetained).map((p) => p.id) || [],
   );
 
-  const [fallbackPlayers, setFallbackPlayers] = useState<Player[]>([]);
+  const [remotePlayers, setRemotePlayers] = useState<Player[] | null>(null);
 
   const propEligiblePlayers = useMemo(() => {
     if (!myTeamId) return [];
@@ -55,23 +55,20 @@ export function RetentionScreen({
   }, [players, myTeamId]);
 
   useEffect(() => {
-    if (!myTeamId || propEligiblePlayers.length > 0) return;
+    if (!myTeamId) return;
     let active = true;
-    fetch(apiUrl(`/api/teams/${myTeamId}/retentions`))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data && Array.isArray(data.players)) {
-          setFallbackPlayers(data.players as Player[]);
-        }
-      })
-      .catch(() => {});
+    void fetchTeamRetentions(myTeamId).then((data) => {
+      if (active && data && Array.isArray(data.players)) {
+        setRemotePlayers(data.players);
+      }
+    });
     return () => {
       active = false;
     };
-  }, [myTeamId, propEligiblePlayers.length]);
+  }, [myTeamId]);
 
   const eligiblePlayers =
-    propEligiblePlayers.length > 0 ? propEligiblePlayers : fallbackPlayers;
+    remotePlayers && remotePlayers.length > 0 ? remotePlayers : propEligiblePlayers;
 
   const selectedPlayers = useMemo(
     () =>

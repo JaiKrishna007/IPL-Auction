@@ -13,7 +13,17 @@ import type {
   TeamConfig,
   TeamId,
 } from '../../shared/types';
-import { apiUrl, getSocketUrl } from '../config';
+import { getSocketUrl } from '../config';
+import {
+  fetchHealth,
+  fetchPlayers,
+  fetchRules,
+  fetchSets,
+  fetchTeams,
+  type RulesResponse,
+  type ServerHealthResponse,
+  type SetSummaryItem,
+} from '../api/client';
 import { sound } from '../utils/sound';
 
 const SESSION_KEY = 'ipl_auction_session_id';
@@ -59,6 +69,9 @@ export function useAuctionSocket() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [teams, setTeams] = useState<TeamConfig[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [sets, setSets] = useState<SetSummaryItem[]>([]);
+  const [rules, setRules] = useState<RulesResponse | null>(null);
+  const [serverHealth, setServerHealth] = useState<ServerHealthResponse | null>(null);
   const [myTeamId, setMyTeamId] = useState<TeamId | null>(null);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [lastHammer, setLastHammer] = useState<HammerBanner | null>(null);
@@ -88,29 +101,23 @@ export function useAuctionSocket() {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  // Load static reference teams & players
+  // Load dedicated reference endpoints (health, teams, players, sets, rules)
   const loadReferenceData = useCallback(() => {
-    fetch(apiUrl('/api/teams'))
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const resolved = (data as TeamConfig[]).map((t) => ({
-            ...t,
-            logoUrl: t.logoUrl ? apiUrl(t.logoUrl) : t.logoUrl,
-          }));
-          setTeams(resolved);
-        }
-      })
-      .catch(() => {});
-
-    fetch(apiUrl('/api/players'))
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setPlayers(data as Player[]);
-        }
-      })
-      .catch(() => {});
+    void fetchHealth().then((data) => {
+      if (data) setServerHealth(data);
+    });
+    void fetchTeams().then((data) => {
+      if (data.length > 0) setTeams(data);
+    });
+    void fetchPlayers().then((data) => {
+      if (data.length > 0) setPlayers(data);
+    });
+    void fetchSets().then((data) => {
+      if (data.length > 0) setSets(data);
+    });
+    void fetchRules().then((data) => {
+      if (data) setRules(data);
+    });
   }, []);
 
   useEffect(() => {
@@ -119,10 +126,13 @@ export function useAuctionSocket() {
 
   // Retry loading reference data when socket connects (helps after Render cold start)
   useEffect(() => {
-    if (connected && (teams.length === 0 || players.length === 0)) {
+    if (
+      connected &&
+      (teams.length === 0 || players.length === 0 || sets.length === 0 || !rules || !serverHealth)
+    ) {
       loadReferenceData();
     }
-  }, [connected, teams.length, players.length, loadReferenceData]);
+  }, [connected, teams.length, players.length, sets.length, rules, serverHealth, loadReferenceData]);
 
   // Sync myTeamId whenever room state updates
   const syncMyTeamFromRoom = useCallback(
@@ -454,6 +464,9 @@ export function useAuctionSocket() {
     room,
     teams,
     players,
+    sets,
+    rules,
+    serverHealth,
     myTeamId,
     isHost,
     savedName,

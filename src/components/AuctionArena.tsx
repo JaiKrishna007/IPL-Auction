@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FastForward, ListOrdered, Pause, Play, SkipForward, Square, Volume2, VolumeX } from 'lucide-react';
 import type { AuctionSet, Player, ReactionEvent, RoomState, TeamConfig, TeamId } from '../../shared/types';
 import { canTeamBid, formatCrores, SET_LABELS } from '../../shared/rules';
+import { fetchPlayerById } from '../api/client';
 import { getParticipatingTeams, roleLabel } from '../utils/auction';
 import { sound } from '../utils/sound';
 import { PlayerPortrait } from './PlayerPortrait';
@@ -102,7 +103,27 @@ export function AuctionArena({
 
   const participatingTeams = useMemo(() => getParticipatingTeams(room), [room]);
   const myTeam = myTeamId ? room.teams[myTeamId] : undefined;
-  const player = auction?.currentPlayer || null;
+  const rawPlayer = auction?.currentPlayer || null;
+  const [detailedPlayer, setDetailedPlayer] = useState<Player | null>(null);
+
+  useEffect(() => {
+    const id = rawPlayer?.id;
+    if (!id) {
+      setDetailedPlayer(null);
+      return;
+    }
+    let active = true;
+    void fetchPlayerById(id).then((data) => {
+      if (active && data && data.id === id) {
+        setDetailedPlayer(data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [rawPlayer?.id]);
+
+  const player = detailedPlayer && rawPlayer && detailedPlayer.id === rawPlayer.id ? detailedPlayer : rawPlayer;
 
   const remainingMs = useMemo(() => {
     if (!auction) return 0;

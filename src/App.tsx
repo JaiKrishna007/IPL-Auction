@@ -34,6 +34,8 @@ export function App() {
       {!room && (
         <LandingScreen
           teams={auctionSocket.teams}
+          rules={auctionSocket.rules}
+          serverHealth={auctionSocket.serverHealth}
           savedName={auctionSocket.savedName}
           inviteRoomCode={auctionSocket.inviteRoomCode}
           connected={auctionSocket.connected}

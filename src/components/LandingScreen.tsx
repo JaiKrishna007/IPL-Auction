@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import type { RoomConfig, RoomMode, RoomPreset, TeamConfig, TeamId } from '../../shared/types';
 import { TEAM_IDS } from '../../shared/rules';
-import { apiUrl } from '../config';
+import { fetchRoomInfo, type RulesResponse, type ServerHealthResponse } from '../api/client';
 import { TeamLogo } from './TeamLogo';
 
 interface LandingScreenProps {
   teams: TeamConfig[];
+  rules?: RulesResponse | null;
+  serverHealth?: ServerHealthResponse | null;
   savedName: string;
   inviteRoomCode: string;
   connected: boolean;
@@ -18,6 +20,8 @@ interface LandingScreenProps {
 
 export function LandingScreen({
   teams,
+  rules,
+  serverHealth,
   savedName,
   inviteRoomCode,
   connected,
@@ -56,23 +60,17 @@ export function LandingScreen({
     let active = true;
     setRoomCheck({ status: 'checking', message: 'Checking room...' });
     const timer = window.setTimeout(() => {
-      fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}`))
-        .then(async (res) => {
+      fetchRoomInfo(code)
+        .then(({ status, data }) => {
           if (!active) return;
-          if (res.status === 404) {
+          if (status === 404) {
             setRoomCheck({ status: 'not_found', message: 'Room not found.' });
             return;
           }
-          if (!res.ok) {
+          if (!data) {
             setRoomCheck({ status: 'idle', message: '' });
             return;
           }
-          const data = (await res.json()) as {
-            joinable: boolean;
-            humanCount: number;
-            phase: string;
-            mode: string;
-          };
           if (data.joinable) {
             setRoomCheck({
               status: 'ready',
@@ -291,7 +289,7 @@ export function LandingScreen({
                     onChange={() => setPreset('mega')}
                     className="sr-only"
                   />
-                  Mega Auction (180 players, ₹120 Cr)
+                  Mega Auction ({serverHealth?.playersCount ?? 180} players, ₹{rules?.presets.mega.purseCr ?? 120} Cr)
                 </label>
                 <label
                   className={`segmented-option ${preset === 'quick' ? 'active' : ''}`}
@@ -305,7 +303,7 @@ export function LandingScreen({
                     onChange={() => setPreset('quick')}
                     className="sr-only"
                   />
-                  Quick Auction (₹100 Cr, 7s timer)
+                  Quick Auction (₹{rules?.presets.quick.purseCr ?? 100} Cr, {rules?.presets.quick.bidTimerSec ?? 7}s timer)
                 </label>
               </div>
             </div>
