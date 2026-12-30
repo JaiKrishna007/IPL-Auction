@@ -129,7 +129,9 @@ export function App() {
           myTeamId={auctionSocket.myTeamId}
           theme={theme}
           onToggleTheme={toggleTheme}
-          onNewAuction={auctionSocket.leaveRoom}
+          onNewAuction={() => {
+            void auctionSocket.leaveRoom();
+          }}
         />
       )}
 

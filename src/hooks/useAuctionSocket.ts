@@ -69,6 +69,7 @@ export interface ToastItem {
 export function useAuctionSocket() {
   const socketRef = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null);
   const lastSubPhaseRef = useRef<string | null>(null);
+  const wasInRoomRef = useRef(false);
   const [sessionId] = useState<string>(() => getOrCreateSessionId());
   const [connected, setConnected] = useState(false);
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -321,24 +322,50 @@ export function useAuctionSocket() {
     [emitAck, persistName, pushToast, sessionId],
   );
 
-  // Automatically sync browser URL when room mode, code, or phase changes
+  // Automatically sync browser URL when room mode, code, or phase changes.
+  // Push once on entering a room, then replaceState across phases so Back exits cleanly to landing.
   useEffect(() => {
-    if (!room) return;
-    syncBrowserPath(buildRoomPath(room.config.mode, room.roomCode, room.phase), true);
+    if (!room) {
+      wasInRoomRef.current = false;
+      return;
+    }
+    const enteringRoom = !wasInRoomRef.current;
+    wasInRoomRef.current = true;
+    syncBrowserPath(buildRoomPath(room.config.mode, room.roomCode, room.phase), enteringRoom);
   }, [room?.config.mode, room?.roomCode, room?.phase]);
 
-  const leaveRoom = useCallback(async () => {
-    await emitAck((s, cb) => s.emit('room:leave', cb));
+  const leaveRoom = useCallback(async (options?: { skipHistory?: boolean }) => {
+    const socket = socketRef.current;
+    if (socket?.connected) {
+      socket.emit('room:leave', () => {});
+    }
+    wasInRoomRef.current = false;
     setRoom(null);
     setMyTeamId(null);
     setLastHammer(null);
     try {
       localStorage.removeItem(ROOM_KEY);
-      syncBrowserPath('/', true);
+      if (!options?.skipHistory) {
+        syncBrowserPath('/', true);
+      }
     } catch {
       // ignore
     }
-  }, [emitAck]);
+  }, []);
+
+  // Handle browser Back button cleanly when inside a room or summary screen
+  useEffect(() => {
+    if (!room) return;
+    const onPopState = () => {
+      const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+      const isLandingPath = path === '/' || path === '/friends' || path === '/join';
+      if (isLandingPath || room.phase === 'summary') {
+        void leaveRoom({ skipHistory: true });
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [room, leaveRoom]);
 
   const switchTeam = useCallback(
     async (teamId: TeamId) => {
