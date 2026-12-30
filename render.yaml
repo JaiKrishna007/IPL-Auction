@@ -3,7 +3,7 @@ services:
     name: ipl-mega-auction-server
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build:server
+    buildCommand: npm ci --include=dev && npm run build:server
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
