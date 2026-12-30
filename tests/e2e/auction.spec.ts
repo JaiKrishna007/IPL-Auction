@@ -45,8 +45,8 @@ test.describe('IPL Mega Auction E2E', () => {
     await page.getByTestId('input-name').fill('Veera');
     await page.getByTestId('btn-create-room').click();
 
-    // Lobby screen
-    await expect(page.getByTestId('lobby-room-code')).toBeVisible();
+    // Lobby screen (Solo mode hides room code)
+    await expect(page.getByTestId('lobby-room-code')).toBeHidden();
     await expect(page.getByTestId('team-card-CSK')).toBeVisible();
     await expect(page.getByTestId('team-card-CSK')).toContainText('Veera');
     await expect(page.getByTestId('toggle-retentions')).toHaveAttribute('aria-checked', 'true');
@@ -305,7 +305,8 @@ test.describe('IPL Mega Auction E2E', () => {
     await page.getByTestId('preset-quick').click();
     await page.getByTestId('input-name').fill('Scout');
     await page.getByTestId('btn-create-room').click();
-    await expect(page.getByTestId('lobby-room-code')).toBeVisible();
+    await expect(page.getByTestId('lobby-room-code')).toBeHidden();
+    await expect(page.getByTestId('team-card-CSK')).toBeVisible();
 
     const lobbyOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth + 1,

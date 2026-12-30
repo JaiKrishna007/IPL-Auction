@@ -87,9 +87,13 @@ export function LobbyScreen({
         </div>
 
         <div className="topbar-center">
-          <span className="topbar-meta">
-            Room <strong className="tabular">{room.roomCode}</strong>
-          </span>
+          {isFriends ? (
+            <span className="topbar-meta">
+              Room <strong className="tabular">{room.roomCode}</strong>
+            </span>
+          ) : (
+            <span className="topbar-meta">Solo auction</span>
+          )}
           <span className="topbar-meta">
             {isFriends ? 'Friends room' : 'Solo vs 9 bots'}
           </span>
@@ -176,23 +180,23 @@ export function LobbyScreen({
         </section>
 
         <aside className="lobby-sidebar">
-          <div className="room-code-block">
-            <span className="field-label">Room code</span>
-            <div className="room-code-display">
-              <span className="room-code-value tabular" data-testid="lobby-room-code">
-                {room.roomCode}
-              </span>
-              <button
-                type="button"
-                className="btn-icon"
-                onClick={copyCode}
-                data-testid="btn-copy-code"
-              >
-                {copiedCode ? <Check size={15} /> : <Copy size={15} />}
-                <span>{copiedCode ? 'Copied' : 'Copy'}</span>
-              </button>
-            </div>
-            {isFriends && (
+          {isFriends && (
+            <div className="room-code-block">
+              <span className="field-label">Room code</span>
+              <div className="room-code-display">
+                <span className="room-code-value tabular" data-testid="lobby-room-code">
+                  {room.roomCode}
+                </span>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  onClick={copyCode}
+                  data-testid="btn-copy-code"
+                >
+                  {copiedCode ? <Check size={15} /> : <Copy size={15} />}
+                  <span>{copiedCode ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
               <button
                 type="button"
                 className="btn-secondary"
@@ -203,8 +207,8 @@ export function LobbyScreen({
                 {copiedLink ? <Check size={15} /> : <Link2 size={15} />}
                 <span>{copiedLink ? 'Invite link copied' : 'Copy invite link'}</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="settings-group">
             <h2 className="section-title">Auction settings</h2>

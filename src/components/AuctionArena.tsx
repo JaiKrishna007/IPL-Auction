@@ -225,14 +225,16 @@ export function AuctionArena({
         </div>
 
         <div className="topbar-center">
-          <button
-            type="button"
-            className="btn-icon tabular"
-            onClick={copyRoomCode}
-            title="Click to copy room code"
-          >
-            {room.roomCode}
-          </button>
+          {room.config.mode === 'friends' && (
+            <button
+              type="button"
+              className="btn-icon tabular"
+              onClick={copyRoomCode}
+              title="Click to copy room code"
+            >
+              {room.roomCode}
+            </button>
+          )}
           {auction?.currentSet && (
             <span className="topbar-meta tabular">
               <strong>{SET_LABELS[auction.currentSet]}</strong> · {auction.playerIndexInSet}/{auction.totalPlayersInSet}

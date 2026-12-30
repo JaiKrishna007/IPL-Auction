@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Lock, LogOut, Volume2, VolumeX } from 'lucide-react';
 import type { Player, RoomState, TeamConfig, TeamId } from '../../shared/types';
 import {
@@ -9,6 +9,7 @@ import {
   MAX_RETENTIONS_UNCAPPED,
   roundCrores,
 } from '../../shared/rules';
+import { apiUrl } from '../config';
 import { getParticipatingTeams, roleLabel } from '../utils/auction';
 import { PlayerPortrait } from './PlayerPortrait';
 import { TeamLogo } from './TeamLogo';
@@ -44,12 +45,33 @@ export function RetentionScreen({
     myTeam?.squad.filter((p) => p.isRetained).map((p) => p.id) || [],
   );
 
-  const eligiblePlayers = useMemo(() => {
+  const [fallbackPlayers, setFallbackPlayers] = useState<Player[]>([]);
+
+  const propEligiblePlayers = useMemo(() => {
     if (!myTeamId) return [];
     return players
       .filter((p) => p.previousTeamId === myTeamId)
       .sort((a, b) => Number(b.isCapped) - Number(a.isCapped) || b.rating - a.rating);
   }, [players, myTeamId]);
+
+  useEffect(() => {
+    if (!myTeamId || propEligiblePlayers.length > 0) return;
+    let active = true;
+    fetch(apiUrl(`/api/teams/${myTeamId}/retentions`))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data && Array.isArray(data.players)) {
+          setFallbackPlayers(data.players as Player[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [myTeamId, propEligiblePlayers.length]);
+
+  const eligiblePlayers =
+    propEligiblePlayers.length > 0 ? propEligiblePlayers : fallbackPlayers;
 
   const selectedPlayers = useMemo(
     () =>
@@ -98,9 +120,13 @@ export function RetentionScreen({
         </div>
 
         <div className="topbar-center">
-          <span className="topbar-meta">
-            Room <strong className="tabular">{room.roomCode}</strong>
-          </span>
+          {room.config.mode === 'friends' ? (
+            <span className="topbar-meta">
+              Room <strong className="tabular">{room.roomCode}</strong>
+            </span>
+          ) : (
+            <span className="topbar-meta">Solo auction</span>
+          )}
           <span className="topbar-meta">Pre-auction retentions</span>
         </div>
 

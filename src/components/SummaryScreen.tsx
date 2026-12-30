@@ -61,7 +61,10 @@ export function SummaryScreen({
         bestXI: r.xi.xi.map((p) => p.name),
       })),
     };
-    downloadJsonFile(`ipl-auction-${room.roomCode}.json`, payload);
+    downloadJsonFile(
+      room.config.mode === 'solo' ? 'ipl-auction-solo.json' : `ipl-auction-${room.roomCode}.json`,
+      payload,
+    );
   };
 
   return (
@@ -76,9 +79,13 @@ export function SummaryScreen({
         </div>
 
         <div className="topbar-center">
-          <span className="topbar-meta">
-            Room <strong className="tabular">{room.roomCode}</strong>
-          </span>
+          {room.config.mode === 'friends' ? (
+            <span className="topbar-meta">
+              Room <strong className="tabular">{room.roomCode}</strong>
+            </span>
+          ) : (
+            <span className="topbar-meta">Solo auction</span>
+          )}
           <span className="topbar-meta">Final squads &amp; playing XI</span>
         </div>
 

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
@@ -12,161 +13,135 @@ import type {
 } from '../shared/types.js';
 import { loadPlayers, loadTeams } from './dataLoader.js';
 import { RoomManager } from './engine/RoomManager.js';
+import { createApiRouter, type LogoEntry } from './routes/api.js';
 
 const PORT = Number(process.env.PORT || 3001);
 const ALLOWED_REACTIONS = new Set(['🔥', '💰', '🔨', '😱', '👏', '❤️', '😂', '⚡']);
-const rawCorsOrigin = (process.env.CORS_ORIGIN || '').trim();
-const parsedOrigins = rawCorsOrigin
-  ? rawCorsOrigin.split(',').map((o) => o.trim()).filter(Boolean)
-  : [];
-const corsOrigin: string | string[] =
-  parsedOrigins.length === 0 || parsedOrigins.includes('*') ? '*' : parsedOrigins;
 
-const app = express();
-app.use(cors({ origin: corsOrigin }));
-app.use(express.json());
-
-const httpServer = http.createServer(app);
-const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
-  cors: {
-    origin: corsOrigin,
-    methods: ['GET', 'POST'],
-  },
-});
-
-const teams = loadTeams();
-const players = loadPlayers();
-const teamLogoSourceById = new Map<TeamId, string>(
-  teams.map((t) => [t.id, t.logoUrl]),
-);
-const teamLogoCache = new Map<TeamId, { data: Buffer; contentType: string }>();
-const teamLogoInFlight = new Map<TeamId, Promise<{ data: Buffer; contentType: string } | null>>();
-
-async function fetchTeamLogo(teamId: TeamId): Promise<{ data: Buffer; contentType: string } | null> {
-  const cached = teamLogoCache.get(teamId);
-  if (cached) return cached;
-
-  const existing = teamLogoInFlight.get(teamId);
-  if (existing) return existing;
-
-  const sourceUrl = teamLogoSourceById.get(teamId);
-  if (!sourceUrl) return null;
-
-  const promise = (async () => {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 7000);
-      try {
-        const res = await fetch(sourceUrl, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0',
-            Accept: 'image/png,image/webp,image/*;q=0.9',
-          },
-          signal: controller.signal,
-        });
-        if (!res.ok) return null;
-        const rawCt = res.headers.get('content-type') || 'image/png';
-        const contentType = rawCt.startsWith('image/') ? rawCt : 'image/png';
-        const arrayBuf = await res.arrayBuffer();
-        const data = Buffer.from(arrayBuf);
-        if (data.length === 0) return null;
-        const entry = { data, contentType };
-        teamLogoCache.set(teamId, entry);
-        return entry;
-      } finally {
-        clearTimeout(timeout);
-      }
-    } catch {
-      return null;
-    } finally {
-      teamLogoInFlight.delete(teamId);
-    }
-  })();
-
-  teamLogoInFlight.set(teamId, promise);
-  return promise;
+function resolveCorsOrigin(): string | string[] {
+  const rawCorsOrigin = (process.env.CORS_ORIGIN || '').trim();
+  const parsedOrigins = rawCorsOrigin
+    ? rawCorsOrigin.split(',').map((o) => o.trim()).filter(Boolean)
+    : [];
+  return parsedOrigins.length === 0 || parsedOrigins.includes('*') ? '*' : parsedOrigins;
 }
 
-const roomManager = new RoomManager(
-  {
-    onStateChange: (roomCode, state) => {
-      io.to(roomCode).emit('room:state', state);
-    },
-    onBidPlaced: (roomCode, payload) => {
-      io.to(roomCode).emit('auction:bid_placed', payload);
-    },
-    onHammer: (roomCode, payload) => {
-      io.to(roomCode).emit('auction:hammer', payload);
-    },
-    onError: (roomCode, message) => {
-      io.to(roomCode).emit('room:error', { message });
-    },
-  },
-  players,
-);
+export function createServer() {
+  const corsOrigin = resolveCorsOrigin();
+  const app = express();
+  app.use(cors({ origin: corsOrigin }));
+  app.use(express.json());
 
-app.get('/api/health', (_req, res) => {
-  res.json({
-    ok: true,
-    status: 'ok',
-    rooms: roomManager.getRoomCount(),
-    teamsCount: teams.length,
-    playersCount: players.length,
-    uptimeSec: Math.round(process.uptime()),
+  const httpServer = http.createServer(app);
+  const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
+    cors: {
+      origin: corsOrigin,
+      methods: ['GET', 'POST'],
+    },
   });
-});
 
-app.get('/api/teams', (_req, res) => {
-  res.json(
-    teams.map((team) => ({
-      ...team,
-      logoUrl: `/api/team-logo/${team.id}`,
-    })),
+  const teams = loadTeams();
+  const players = loadPlayers();
+  const teamLogoSourceById = new Map<TeamId, string>(
+    teams.map((t) => [t.id, t.logoUrl]),
   );
-});
+  const teamLogoCache = new Map<TeamId, LogoEntry>();
+  const teamLogoInFlight = new Map<TeamId, Promise<LogoEntry | null>>();
 
-app.get('/api/team-logo/:teamId', async (req, res) => {
-  const teamId = String(req.params.teamId || '').toUpperCase() as TeamId;
-  if (!teamLogoSourceById.has(teamId)) {
-    res.status(404).json({ ok: false, error: 'Unknown team logo.' });
-    return;
+  async function fetchTeamLogo(teamId: TeamId): Promise<LogoEntry | null> {
+    const cached = teamLogoCache.get(teamId);
+    if (cached) return cached;
+
+    const existing = teamLogoInFlight.get(teamId);
+    if (existing) return existing;
+
+    const sourceUrl = teamLogoSourceById.get(teamId);
+    if (!sourceUrl) return null;
+
+    const promise = (async () => {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 7000);
+        try {
+          const res = await fetch(sourceUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0',
+              Accept: 'image/png,image/webp,image/*;q=0.9',
+            },
+            signal: controller.signal,
+          });
+          if (!res.ok) return null;
+          const rawCt = res.headers.get('content-type') || 'image/png';
+          const contentType = rawCt.startsWith('image/') ? rawCt : 'image/png';
+          const arrayBuf = await res.arrayBuffer();
+          const data = Buffer.from(arrayBuf);
+          if (data.length === 0) return null;
+          const entry = { data, contentType };
+          teamLogoCache.set(teamId, entry);
+          return entry;
+        } finally {
+          clearTimeout(timeout);
+        }
+      } catch {
+        return null;
+      } finally {
+        teamLogoInFlight.delete(teamId);
+      }
+    })();
+
+    teamLogoInFlight.set(teamId, promise);
+    return promise;
   }
-  const logo = await fetchTeamLogo(teamId);
-  if (!logo) {
-    res.status(502).json({ ok: false, error: 'Failed to load team logo.' });
-    return;
-  }
-  res.setHeader('Content-Type', logo.contentType);
-  res.setHeader('Cache-Control', 'public, max-age=86400');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-  res.send(logo.data);
-});
 
-app.get('/api/players', (_req, res) => {
-  res.json(players);
-});
+  const roomManager = new RoomManager(
+    {
+      onStateChange: (roomCode, state) => {
+        io.to(roomCode).emit('room:state', state);
+      },
+      onBidPlaced: (roomCode, payload) => {
+        io.to(roomCode).emit('auction:bid_placed', payload);
+      },
+      onHammer: (roomCode, payload) => {
+        io.to(roomCode).emit('auction:hammer', payload);
+      },
+      onError: (roomCode, message) => {
+        io.to(roomCode).emit('room:error', { message });
+      },
+    },
+    players,
+  );
 
-// Serve built frontend in production
-const distDir = path.resolve(process.cwd(), 'dist');
-if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
-  // Express 5-safe SPA fallback (avoids path-to-regexp wildcard syntax error)
-  app.use((req, res, next) => {
-    if (req.method !== 'GET' || req.path.startsWith('/api/') || req.path.startsWith('/socket.io')) {
+  app.use(
+    '/api',
+    createApiRouter({
+      teams,
+      players,
+      roomManager,
+      fetchTeamLogo,
+      teamLogoSourceById,
+    }),
+  );
+
+  // Serve built frontend in production
+  const distDir = path.resolve(process.cwd(), 'dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    // Express 5-safe SPA fallback (avoids path-to-regexp wildcard syntax error)
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/') || req.path.startsWith('/socket.io')) {
+        next();
+        return;
+      }
+      const indexPath = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+        return;
+      }
       next();
-      return;
-    }
-    const indexPath = path.join(distDir, 'index.html');
-    if (fs.existsSync(indexPath)) {
-      res.sendFile(indexPath);
-      return;
-    }
-    next();
-  });
-}
+    });
+  }
 
-function requireHost(socketId: string): { ok: true; roomCode: string } | { ok: false; error: string } {
+  function requireHost(socketId: string): { ok: true; roomCode: string } | { ok: false; error: string } {
   const ref = roomManager.getSocketRef(socketId);
   if (!ref) return { ok: false, error: 'You are not in a room.' };
   const managed = roomManager.getManagedRoom(ref.roomCode);
@@ -426,25 +401,45 @@ io.on('connection', (socket) => {
   });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`IPL Mega Auction server listening on http://localhost:${PORT}`);
-  // Warm in-memory official logo cache asynchronously so first load is instant
-  void Promise.allSettled(teams.map((t) => fetchTeamLogo(t.id)));
-});
-
-let shuttingDown = false;
-function shutdown(signal: string): void {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log(`Received ${signal}, shutting down...`);
-  roomManager.dispose();
-  io.close(() => {
-    httpServer.close(() => {
-      process.exit(0);
-    });
-  });
-  setTimeout(() => process.exit(0), 3000).unref();
+  return {
+    app,
+    httpServer,
+    io,
+    roomManager,
+    teams,
+    players,
+    fetchTeamLogo,
+    close: () =>
+      new Promise<void>((resolve) => {
+        roomManager.dispose();
+        io.close(() => {
+          httpServer.close(() => resolve());
+        });
+      }),
+  };
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+const isMainModule =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule) {
+  const server = createServer();
+  server.httpServer.listen(PORT, () => {
+    console.log(`IPL Mega Auction server listening on http://localhost:${PORT}`);
+    // Warm in-memory official logo cache asynchronously so first load is instant
+    void Promise.allSettled(server.teams.map((t) => server.fetchTeamLogo(t.id)));
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}, shutting down...`);
+    void server.close().then(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}

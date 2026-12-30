@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import type { RoomConfig, RoomMode, RoomPreset, TeamConfig, TeamId } from '../../shared/types';
 import { TEAM_IDS } from '../../shared/rules';
+import { apiUrl } from '../config';
 import { TeamLogo } from './TeamLogo';
 
 interface LandingScreenProps {
@@ -34,6 +35,10 @@ export function LandingScreen({
   const [selectedTeam, setSelectedTeam] = useState<TeamId>('CSK');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [roomCheck, setRoomCheck] = useState<{
+    status: 'idle' | 'checking' | 'ready' | 'unavailable' | 'not_found';
+    message: string;
+  }>({ status: 'idle', message: '' });
 
   useEffect(() => {
     if (inviteRoomCode) {
@@ -41,6 +46,60 @@ export function LandingScreen({
       setRoomCode(inviteRoomCode);
     }
   }, [inviteRoomCode]);
+
+  useEffect(() => {
+    const code = roomCode.trim().toUpperCase();
+    if (entryMode !== 'join' || code.length !== 6) {
+      setRoomCheck({ status: 'idle', message: '' });
+      return;
+    }
+    let active = true;
+    setRoomCheck({ status: 'checking', message: 'Checking room...' });
+    const timer = window.setTimeout(() => {
+      fetch(apiUrl(`/api/rooms/${encodeURIComponent(code)}`))
+        .then(async (res) => {
+          if (!active) return;
+          if (res.status === 404) {
+            setRoomCheck({ status: 'not_found', message: 'Room not found.' });
+            return;
+          }
+          if (!res.ok) {
+            setRoomCheck({ status: 'idle', message: '' });
+            return;
+          }
+          const data = (await res.json()) as {
+            joinable: boolean;
+            humanCount: number;
+            phase: string;
+            mode: string;
+          };
+          if (data.joinable) {
+            setRoomCheck({
+              status: 'ready',
+              message: `Room ready · ${data.humanCount} ${data.humanCount === 1 ? 'friend' : 'friends'} in lobby`,
+            });
+          } else if (data.mode === 'solo') {
+            setRoomCheck({
+              status: 'unavailable',
+              message: 'That room is a solo auction.',
+            });
+          } else {
+            setRoomCheck({
+              status: 'unavailable',
+              message: 'Auction already started.',
+            });
+          }
+        })
+        .catch(() => {
+          if (active) setRoomCheck({ status: 'idle', message: '' });
+        });
+    }, 200);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [entryMode, roomCode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,6 +255,22 @@ export function LandingScreen({
                   onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                   required
                 />
+                {roomCheck.status !== 'idle' && (
+                  <span
+                    className="section-hint"
+                    data-testid="room-check-status"
+                    style={{
+                      color:
+                        roomCheck.status === 'ready'
+                          ? 'var(--accent-emerald)'
+                          : roomCheck.status === 'not_found' || roomCheck.status === 'unavailable'
+                            ? 'var(--accent-crimson)'
+                            : 'var(--text-muted)',
+                    }}
+                  >
+                    {roomCheck.message}
+                  </span>
+                )}
               </div>
             )}
           </div>
